@@ -28,4 +28,9 @@ enum class Scene(
         description = "A glass FAB that turns into a close button, with menu items gooing out of it.",
         content = { FabMenuScene() },
     ),
+    MusicLibrary(
+        title = "Music Library",
+        description = "An album-art grid with the glass FAB menu for new playlists, collections, and stations.",
+        content = { MusicLibraryScene() },
+    ),
 }
