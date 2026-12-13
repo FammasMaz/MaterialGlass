@@ -74,17 +74,12 @@ object GlassFloatingToolbarDefaults {
     val PressedCorner = 16.dp
 
     /**
-     * How much wider a pressed FAB gets, all of it toward the pill (its
-     * trailing edge stays put), like the FAB menu's FAB. The pill gives it
-     * up on the softer [ShoveStiffness] spring.
+     * How much a pressed FAB grows, in width and height, scaling from its
+     * center (unlike the FAB menu's FAB, which grows from its corner). The
+     * half that reaches toward the pill is given up by the pill on the softer
+     * [ShoveStiffness] spring.
      */
     val FabPressGrowth = 12.dp
-
-    /**
-     * How much taller a pressed FAB gets, upward (its bottom edge stays put),
-     * like the FAB menu's FAB ([GlassFabMenuDefaults.FabPressGrowth]).
-     */
-    val FabPressStretch = 8.dp
 
     /**
      * How much wider a pressed pill gets, like the media controls' play
@@ -248,7 +243,7 @@ fun GlassScope.GlassHorizontalFloatingToolbar(
         val pillHeight = d.PillHeight.roundToPx()
         val fabSize = fabSize.containerSize.toPx()
         val gap = d.FabGap.toPx()
-        val fabGrowth = d.FabPressGrowth.toPx()
+        val fabHalfGrowth = d.FabPressGrowth.toPx() / 2f
         val pillHalfGrowth = d.PillPressGrowth.toPx() / 2f
 
         val pillWidth = pill.maxIntrinsicWidth(pillHeight)
@@ -256,7 +251,7 @@ fun GlassScope.GlassHorizontalFloatingToolbar(
         // toward the FAB. It also gives up a FAB press's growth as that
         // shove catches up. Until a shove catches up, the growth eats the gap.
         val pillLeft = -pp * pillHalfGrowth
-        val pillRight = pillWidth + pp * pillHalfGrowth - s * fabGrowth
+        val pillRight = pillWidth + pp * pillHalfGrowth - s * fabHalfGrowth
         // Uniform scaling for its own press only: taller by the same factor
         // its press widens it, about the row's center line. Shoved by a FAB
         // press, it just gets narrower, never shorter.
@@ -273,15 +268,13 @@ fun GlassScope.GlassHorizontalFloatingToolbar(
 
         // The FAB's trailing edge slides from the pill's trailing edge
         // (tucked, e = 0) out to its resting spot (e = 1; past 1 flings it a
-        // little further). Pressed, it reacts like the FAB menu's FAB: its
-        // trailing and bottom edges stay put while it grows toward the pill
-        // and upward. A pill press narrows it from the pill's side.
+        // little further). Pressed, it scales up uniformly from its center.
+        // A pill press narrows it from the pill's side (never shorter).
         val restRight = pillWidth + e * (gap + fabSize)
-        val fabRight = restRight
-        val fabLeft = restRight - fabSize - p * fabGrowth + ps * pillHalfGrowth
-        val fabBottom = (height + fabSize) / 2f
-        val fabHeight = fabSize + p * d.FabPressStretch.toPx()
-        val fabTop = fabBottom - fabHeight
+        val fabRight = restRight + p * fabHalfGrowth
+        val fabLeft = restRight - fabSize - p * fabHalfGrowth + ps * pillHalfGrowth
+        val fabHeight = fabSize + p * 2f * fabHalfGrowth
+        val fabTop = (height - fabHeight) / 2f
         // Rounds edges, not sizes, so the edges a press doesn't move never
         // wobble a pixel.
         val l = round(fabLeft).toInt()

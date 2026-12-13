@@ -1,10 +1,16 @@
 # Liquid Expressive: what makes the glass feel good
 
-What makes `GlassMediaControls` and `GlassFabMenu` feel good, written down so
-new components can reuse it. Those two are the references: the media
-controls for presses in a row, the FAB menu for things coming out of a shape
-and for presses in a stack. `GlassHorizontalFloatingToolbar` and
-`GlassButtonGroup` use earlier versions of the same ideas.
+What makes `GlassMediaControls`, `GlassFabMenu` and
+`GlassHorizontalFloatingToolbar` feel good, written down so new components
+can reuse it. The media controls are the reference for presses in a row, the
+FAB menu for things coming out of a shape and for presses in a stack, and the
+toolbar for a main shape that moves. `GlassButtonGroup` uses an earlier
+version of the same ideas.
+
+The **Glass Comparison** scene (`ToolbarVsMediaScene`) puts all three on one
+toggle so they can be tuned against each other. Its settings became the
+defaults below. How things look (colors, sizes, glass) is in
+[liquid-glass-appearance.md](liquid-glass-appearance.md).
 
 The material idea in one line: **M3 Expressive's shapes, color roles and
 spring motion, rendered as one liquid glass surface that gets gooey while it
@@ -39,16 +45,22 @@ something is happening:
 - **Travel:** `travel = 4 * t * (1 - t)`. A bell curve over the travel
   progress that peaks mid-flight and is 0 at both ends. Shapes bridge as they
   leave and pinch off before they settle. (`TravelMergeRadius = 60dp`)
-- **Squeeze:** a press merges only while it is eating into a gap (§6).
+
+**Travel is the only merge to tune.** The Glass Comparison scene had sliders
+for a press merge and a resting merge too; both went. A resting merge breaks
+"crisp at rest", and the press reads well enough from the squish, growth and
+shove (§6) without blobbing. The toolbar has no press merge. The media
+controls and the FAB menu still carry their older press merge (a press
+blobbing while it squeezes a gap); leave it there, but don't add it to new
+components. Expose `travelMergeRadius` as a parameter.
 
 A resting component should read as distinct, tidy M3 shapes. The goo is a
-transition state, not a style. If two shapes are still fused at rest, the
-resting merge radius is too big for the gap.
+transition state, not a style.
 
-**Put the merge radius on the element, not the group.** The FAB menu keeps
-the group at 0 and gives each piece its own `glass(mergeRadius = …)`: the
-larger of its travel bell and its press squeeze. One item can reach out
-while the rest stay crisp. A group-wide radius makes everything goo at once.
+**Group or element.** The FAB menu keeps the group at 0 and gives each piece
+its own `glass(mergeRadius = …)`, so one item can reach out while the rest
+stay crisp. With only travel merging and pieces that move together (the media
+controls), setting the group's radius from the bell is equivalent.
 
 ### 3. Lead and lag: two springs, one gesture
 
@@ -61,8 +73,10 @@ The finger drives an **actor** on a stiffer spring. Everything it affects
 | Reactors (neighbors) | `spring(stiffness = 60f, dampingRatio = 0.45f)` |
 
 The gap between the two springs is what you feel. The actor grows into the
-gap before the neighbors move, so the shapes overlap and blob. Then the
-neighbors get pushed clear, overshoot, and bounce back on release.
+gap before the neighbors move, so the gap squeezes first. Then the neighbors
+get pushed clear, overshoot, and bounce back on release. **Neighbors always
+give way:** the toolbar tried a no-shove mode where the press just ate into
+the gap; it was dropped.
 
 **Total size stays the same, along whichever axis the pieces are lined up.**
 The media controls trade width in a row. The FAB menu trades height in a
@@ -117,13 +131,16 @@ Use different springs for each direction:
 Always set `visibilityThreshold = 0.0001f` on progress springs so the tail
 doesn't snap.
 
-**Keep the main shape still.** Small pieces fly; the big one stays put. The
-media controls' play button never moves: the side buttons come out evenly on
-both sides. When the toolbar recentered around its FAB, the whole pill slid
-sideways on every toggle, and at `StiffnessLow` that read as a jolt. If a
-main shape must move (the toolbar recentering), a slow spring
-(`StiffnessVeryLow`, now the default everywhere) with a generous 60dp travel
-merge keeps it smooth.
+**`StiffnessVeryLow` is the default everywhere.** `StiffnessLow` read fast and
+jarring side by side; the slow spring with the 60dp travel merge looks best
+across all three. Expose it as `expansionStiffness`.
+
+**A moving main shape needs the slow spring.** The media controls' play
+button never moves: the side buttons come out evenly on both sides. The
+toolbar recenters around its FAB (`recenter = true`, the default), so its
+pill slides over on every toggle. At `StiffnessLow` that read as a jolt; at
+`StiffnessVeryLow` it's smooth. Pinning the pill (`recenter = false`) is the
+alternative when the toolbar shouldn't stay centered.
 
 **Several pieces: one spring each, staggered.** The FAB menu gives every item
 its own `expansion` and launches them `StaggerDelayMillis = 40ms` apart:
@@ -140,19 +157,24 @@ is not a special case:
 
 1. **Morph** to the same small-cornered rect (`PressedCorner = 16dp`) from its
    resting shape, on `motionScheme.fastSpatialSpec()`. The shape changes
-   faster than the size, so it reads as a squish.
+   faster than the size, so it reads as a squish. A small FAB already rests
+   at 16dp, so its press reads through growth alone.
 2. **Scale up a little, uniformly**: taller by the same factor it's wider,
-   about its center, taking the space from its neighbors (§3). Only the
-   pressed piece scales: neighbors just squish along the layout axis and get
-   pushed, as in the FAB menu's stack. They never shrink across it. Media controls: side
-   buttons 12dp wider, play 24dp. Toolbar: FAB 12dp, pill 24dp. (The FAB
-   menu predates this: items widen 12dp and stretch 8dp taller.)
-3. **Merge only when the growth really squeezes a gap.**
-   `merge = min(lead, gap) * PressMergeFactor`, where
-   `lead = growthShare * (press - shove)` and `PressMergeFactor = 2.25`. It
-   blobs once a press has eaten about half the gap, then lets go as the
-   neighbors catch up. A press that moves nothing toward a neighbor (e.g. only
-   widening sideways in a column) must **not** merge. That looked wrong.
+   about its center, taking the space from its neighbors (§3). Media
+   controls: side buttons 12dp wider, play 24dp (both about 18dp taller).
+   Toolbar pill: 24dp wider, half on each side.
+3. **Neighbors squish and get pushed, never shrink across.** Only the
+   pressed piece scales. A neighbor gets narrower along the layout axis and
+   moves over, as in the FAB menu's stack; its height doesn't change.
+4. **Grow from the anchor, if there is one.** The FAB menu's FAB is anchored
+   top-end (the items come out of that corner), so it keeps its trailing and
+   bottom edges put and grows 12dp toward the leading edge and 8dp up. The
+   toolbar's FAB has no such anchor: it scales 12dp uniformly from its
+   center, like every other piece in a row.
+5. **The whole shape presses, even with buttons inside.** The toolbar pill
+   squishes and scales on a press anywhere on it, its buttons included. It
+   watches the touch on the Initial pass without consuming it, so the
+   buttons still get their clicks. (Their ripples remain for now.)
 
 State changes are morphs too: the play button is a pill while paused and a
 24dp rounded rect while playing.
@@ -206,19 +228,18 @@ then re-lays out the component without recomposing it. Pass springs in as
   out. The FAB menu is sized to the fully expanded, unpressed stack and placed
   bottom-end, so it never resizes; overshoot and presses just place outside it.
 
-### 11. Color: M3 roles tinting glass
+### 11. Color in motion
 
-- Container colors become the **glass tint** (`TintAlpha = 0.75`). Content
-  colors draw on top. There's no `Surface`, so provide `LocalContentColor`
-  (and `LocalTextStyle`) yourself.
-- Changing state switches roles (e.g. `secondaryContainer → tertiaryContainer`
-  on play, `primaryContainer → primary` as the FAB becomes the close
-  button) using `motionScheme.defaultEffectsSpec()` or by lerping off the same
-  driver as the shape.
+Which roles to use is in [liquid-glass-appearance.md](liquid-glass-appearance.md).
+How they change:
+
+- State changes deepen a piece from its container role to its accent role
+  (`primaryContainer → primary` as the play button starts playing or the
+  FAB becomes the close button), with `motionScheme.defaultEffectsSpec()` or
+  by lerping off the same driver as the shape.
 - Icon swaps use `Crossfade` with `fastEffectsSpec()`, or a transform off the
   driver (Add rotates 45° into the X, wiggling with the bounce).
-- Re-themes by seed color and light/dark like any other M3 component.
-  `LiquidKlassTheme` animates every color role when the seed or dark mode
+- `LiquidKlassTheme` animates every color role when the seed or dark mode
   changes, so glass tints fade between palettes instead of snapping.
 
 ---
@@ -238,9 +259,11 @@ then re-lays out the component without recomposing it. Pass springs in as
 | Shrink delay | 35% of collapse |
 | Widen delay | 60% of expand |
 | Content fade window | first 20% of collapse / last 20% of expand |
-| Travel merge | `TravelMergeRadius (60dp) * 4t(1-t)` |
-| Press merge | `min(growthShare * (press - shove), gap) * 2.25`, per element |
+| Travel merge | `TravelMergeRadius (60dp) * 4t(1-t)`, the only merge to tune |
+| Press / resting merge | None in new components (legacy press merge in media controls and FAB menu) |
 | Press growth | Uniform scale: 12dp wider for small pieces, 24dp for large, height by the same factor |
+| FAB press growth | FAB menu: 12dp toward the leading edge, 8dp up, from its top-end anchor. Toolbar: 12dp uniform from the center |
+| Neighbors | Squish along the layout axis and get pushed; height unchanged |
 | Pressed corner | 16dp |
 | Press-and-release threshold | 0.75 |
 
@@ -248,14 +271,13 @@ then re-lays out the component without recomposing it. Pass springs in as
 
 - [ ] All shapes in one `GlassGroup` (≤ `MAX_GLASS_SHAPES`, currently 8)
 - [ ] Hidden pieces tucked *behind* the main shape and coming out of one anchor point
-- [ ] Group merge radius 0; per-element merge from travel (bell) and squeeze
-- [ ] Nothing fused at rest: resting merge radius < 2 × resting gap
-- [ ] Every pressable piece: morph to `PressedCorner` + small growth. No ripple, no special cases
-- [ ] Press merge only from real gap squeeze
-- [ ] Actor/reactor spring pair; total size constant along the layout axis
+- [ ] Merging only from the travel bell: 0 at rest, no press or resting merge
+- [ ] `travelMergeRadius` (60dp) and `expansionStiffness` (`StiffnessVeryLow`) as parameters
+- [ ] Every pressable piece: morph to `PressedCorner` + uniform growth from its center (or from its anchor, like the FAB menu's FAB). No ripple, no special cases
+- [ ] Actor/reactor spring pair; neighbors squish and get pushed, never shrink across; total size constant along the layout axis
 - [ ] One `expansion` driver per piece with remapped sub-phases (content fade → travel → widen / shrink)
 - [ ] Bouncy out, no-bounce in; staggered pieces reverse mid-flight without waiting
 - [ ] `PressSpring` 0.75 threshold
 - [ ] Sibling pieces: sweep press with haptic ticks and sticky hit-testing
 - [ ] Animatables read in layout/draw only; round edges, not sizes
-- [ ] M3 color roles as tints, content colors on top, all knobs in `…Defaults`
+- [ ] Colors, sizes and glass per [liquid-glass-appearance.md](liquid-glass-appearance.md); all knobs in `…Defaults`
