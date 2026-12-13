@@ -47,10 +47,16 @@ object GlassMediaControlsDefaults {
     val PlayWidth = 128.dp
     val Spacing = 8.dp
 
-    /** How far a pressed side button widens, taken from the play button. */
+    /**
+     * How far a pressed side button widens, taken from the play button. It
+     * scales uniformly, so it gets taller by the same factor.
+     */
     val SidePressGrowth = 12.dp
 
-    /** How far a pressed play button stretches, taken equally from both sides. */
+    /**
+     * How far a pressed play button stretches, taken equally from both
+     * sides, and taller by the same factor.
+     */
     val PlayPressGrowth = 24.dp
 
     // Play button: a pill while paused, a rounded rect while playing.
@@ -112,17 +118,18 @@ object GlassMediaControlsDefaults {
 
 
     /**
-     * secondaryContainer side buttons, and a play button that's
-     * secondaryContainer while paused and tertiaryContainer while playing.
+     * The FAB menu's primary set: primaryContainer side buttons, and a play
+     * button that's primaryContainer while paused and deepens to primary
+     * while playing, like the FAB turning into the close button.
      */
     @Composable
     fun colors(
-        sideContainerColor: Color = MaterialTheme.colorScheme.secondaryContainer,
-        sideContentColor: Color = MaterialTheme.colorScheme.onSecondaryContainer,
-        pausedContainerColor: Color = MaterialTheme.colorScheme.secondaryContainer,
-        pausedContentColor: Color = MaterialTheme.colorScheme.onSecondaryContainer,
-        playingContainerColor: Color = MaterialTheme.colorScheme.tertiaryContainer,
-        playingContentColor: Color = MaterialTheme.colorScheme.onTertiaryContainer,
+        sideContainerColor: Color = MaterialTheme.colorScheme.primaryContainer,
+        sideContentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
+        pausedContainerColor: Color = MaterialTheme.colorScheme.primaryContainer,
+        pausedContentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
+        playingContainerColor: Color = MaterialTheme.colorScheme.primary,
+        playingContentColor: Color = MaterialTheme.colorScheme.onPrimary,
     ) = GlassMediaControlsColors(
         sideContainerColor,
         sideContentColor,
@@ -155,7 +162,8 @@ data class GlassMediaControlsColors(
  * width as they travel, so a centered parent keeps it centered.
  *
  * Presses trade space between the buttons, and every pressed button morphs
- * into the same small-cornered rect. The pressed button grows ahead of its
+ * into the same small-cornered rect and scales up uniformly (taller by the
+ * factor its press widens it). Neighbors only get narrower and pushed. The pressed button grows ahead of its
  * neighbors giving way, so it squeezes the gap and blobs into them, then
  * shoves them clear: held, the gaps are back to [GlassMediaControlsDefaults.Spacing].
  * - A pressed side button widens a little, taking the room from the play
@@ -177,6 +185,7 @@ fun GlassScope.GlassMediaControls(
     tintAlpha: Float = GlassMediaControlsDefaults.TintAlpha,
     sidePressGrowth: Dp = GlassMediaControlsDefaults.SidePressGrowth,
     playPressGrowth: Dp = GlassMediaControlsDefaults.PlayPressGrowth,
+    expansionStiffness: Float = Spring.StiffnessLow,
 ) {
     val spatialSpec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
     val group = remember { GlassGroup(mergeRadius = 0.dp) }
@@ -206,7 +215,7 @@ fun GlassScope.GlassMediaControls(
             } else {
                 Spring.DampingRatioNoBouncy
             },
-            stiffness = Spring.StiffnessLow,
+            stiffness = expansionStiffness,
             visibilityThreshold = 0.0001f,
         ),
     )
@@ -333,13 +342,25 @@ fun GlassScope.GlassMediaControls(
         val rightGap = spacing - ((f - fs) * growth + (p - ps) * playGrowth / 2f).roundToInt()
 
         val widths = intArrayOf(replayWidth, playWidth, forwardWidth)
+        // Uniform scaling for the pressed button only: taller by the same
+        // factor its own press widens it, about the row's center line. A
+        // squeezed neighbor just gets narrower (and pushed), never shorter.
+        val ownScale = floatArrayOf(
+            1f + r * growth / side,
+            1f + p * playGrowth / playBase,
+            1f + f * growth / side,
+        )
+        val tops = IntArray(3)
         val (replay, play, forward) = measurables.mapIndexed { i, measurable ->
+            val h = height * ownScale[i]
+            tops[i] = ((height - h) / 2f).roundToInt()
+            val bottom = ((height + h) / 2f).roundToInt()
             measurable.measure(
                 constraints.copy(
                     minWidth = widths[i],
                     maxWidth = widths[i],
-                    minHeight = height,
-                    maxHeight = height,
+                    minHeight = (bottom - tops[i]).coerceAtLeast(0),
+                    maxHeight = (bottom - tops[i]).coerceAtLeast(0),
                 )
             )
         }
@@ -353,11 +374,11 @@ fun GlassScope.GlassMediaControls(
             (e * (forward.width + rightGap)).roundToInt()
         val width = maxOf(playX + play.width, forwardX + forward.width)
         layout(width, height) {
-            replay.placeRelative(0, 0)
-            forward.placeRelative(forwardX, 0)
+            replay.placeRelative(0, tops[0])
+            forward.placeRelative(forwardX, tops[2])
             // Placed last so it's on top for touches while the others are
             // tucked behind it.
-            play.placeRelative(playX, 0)
+            play.placeRelative(playX, tops[1])
         }
     }
 }

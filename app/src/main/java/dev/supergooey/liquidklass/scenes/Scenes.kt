@@ -8,8 +8,18 @@ enum class Scene(
     val description: String,
     val content: @Composable () -> Unit,
 ) {
-    ToolbarComparison(
+    FloatingToolbar(
         title = "Floating Toolbar",
+        description = "The glass floating toolbar on its own. Scroll to tuck the FAB into the pill and bring it back.",
+        content = { FloatingToolbarScene() },
+    ),
+    ToolbarVsMedia(
+        title = "Glass Comparison",
+        description = "Toolbar, media controls and FAB menu on one toggle over a dot grid, with merge and speed tweaks.",
+        content = { ToolbarVsMediaScene() },
+    ),
+    ToolbarComparison(
+        title = "Toolbar Comparison",
         description = "Material3 floating toolbar vs. the glass remake, stacked over the image grid.",
         content = { ToolbarComparisonScene() },
     ),

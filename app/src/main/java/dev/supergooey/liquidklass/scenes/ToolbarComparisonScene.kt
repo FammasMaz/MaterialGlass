@@ -1,8 +1,5 @@
 package dev.supergooey.liquidklass.scenes
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,15 +33,7 @@ import dev.supergooey.liquidklass.ui.theme.LiquidKlassTheme
  */
 @Composable
 fun ToolbarComparisonScene() {
-    var showFab by remember { mutableStateOf(false) }
-    val progress by animateFloatAsState(
-        targetValue = if (showFab) 0f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioLowBouncy,
-            stiffness = Spring.StiffnessVeryLow,
-            visibilityThreshold = 0.0001f,
-        )
-    )
+    var showFab by remember { mutableStateOf(true) }
     var m3Expanded by remember { mutableStateOf(true) }
     // Vibrant colors put the toolbar pill on primaryContainer and the FAB on
     // tertiaryContainer. Shared by both toolbars so they stay matched in
@@ -89,10 +78,12 @@ fun ToolbarComparisonScene() {
 
                 // Glass remake.
                 GlassHorizontalFloatingToolbar(
-                    progress = progress,
-                    onToggleFab = { showFab = !showFab },
+                    showFab = showFab,
+                    onFabClick = {},
                     colors = vibrantColors,
-                )
+                ) {
+                    SampleToolbarButtons(onHomeClick = { showFab = !showFab })
+                }
             }
         }
     }

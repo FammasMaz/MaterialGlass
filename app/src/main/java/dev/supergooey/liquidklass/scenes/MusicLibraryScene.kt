@@ -52,6 +52,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import dev.supergooey.liquidklass.R
@@ -113,11 +114,9 @@ private val GridRowSpacing = 16.dp
 @Composable
 fun MusicLibraryScene() {
     var expanded by remember { mutableStateOf(false) }
-    var filter by remember { mutableStateOf(LibraryFilters.first()) }
     var dark by remember { mutableStateOf(false) }
     var seedIndex by remember { mutableIntStateOf(0) }
     SystemBarIcons(dark = dark)
-    val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val fabBottom = FabMargin + navBar
 
@@ -128,24 +127,8 @@ fun MusicLibraryScene() {
                     .fillMaxSize()
                     .background(MaterialTheme.colorScheme.surface),
             ) {
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        start = GridMargin,
-                        end = GridMargin,
-                        top = statusBar,
-                        // Let the last row scroll clear of the closed FAB.
-                        bottom = fabBottom + GlassFabSize.Large.containerSize + GridMargin,
-                    ),
-                    horizontalArrangement = Arrangement.spacedBy(GridGutter),
-                    verticalArrangement = Arrangement.spacedBy(GridRowSpacing),
-                ) {
-                    item(span = { GridItemSpan(maxLineSpan) }) {
-                        LibraryHeader(selected = filter, onSelect = { filter = it })
-                    }
-                    items(Albums) { album -> AlbumCard(album) }
-                }
+                // Let the last row scroll clear of the closed FAB.
+                AlbumGrid(bottomPadding = fabBottom + GlassFabSize.Large.containerSize + GridMargin)
 
                 GlassFabMenu(
                     expanded = expanded,
@@ -204,6 +187,38 @@ private fun SystemBarIcons(dark: Boolean) {
     SideEffect {
         controller.isAppearanceLightStatusBars = !dark
         controller.isAppearanceLightNavigationBars = !dark
+    }
+}
+
+/**
+ * The music library's scrolling content: the "Library" header with its filter
+ * chips, then the two-column grid of album art. Draws no background, so put
+ * it on the color scheme's surface. Also the backdrop of the toolbar vs.
+ * media controls scene.
+ *
+ * @param bottomPadding room under the last row, so it can scroll clear of
+ * whatever floats at the bottom.
+ */
+@Composable
+internal fun AlbumGrid(bottomPadding: Dp, modifier: Modifier = Modifier) {
+    var filter by remember { mutableStateOf(LibraryFilters.first()) }
+    val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(2),
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = GridMargin,
+            end = GridMargin,
+            top = statusBar,
+            bottom = bottomPadding,
+        ),
+        horizontalArrangement = Arrangement.spacedBy(GridGutter),
+        verticalArrangement = Arrangement.spacedBy(GridRowSpacing),
+    ) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            LibraryHeader(selected = filter, onSelect = { filter = it })
+        }
+        items(Albums) { album -> AlbumCard(album) }
     }
 }
 

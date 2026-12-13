@@ -197,9 +197,9 @@ object GlassFabMenuDefaults {
     val Appearance = GlassAppearance()
 
     /** Bouncy out, calm in, as in the media controls. */
-    fun expansionSpec(expanding: Boolean): AnimationSpec<Float> = spring(
+    fun expansionSpec(expanding: Boolean, stiffness: Float = Spring.StiffnessLow): AnimationSpec<Float> = spring(
         dampingRatio = if (expanding) Spring.DampingRatioLowBouncy else Spring.DampingRatioNoBouncy,
-        stiffness = Spring.StiffnessLow,
+        stiffness = stiffness,
         visibilityThreshold = 0.0001f,
     )
 
@@ -428,6 +428,7 @@ fun GlassScope.GlassFabMenu(
     travelMergeRadius: Dp = GlassFabMenuDefaults.TravelMergeRadius,
     tintAlpha: Float = GlassFabMenuDefaults.TintAlpha,
     staggerDelayMillis: Long = GlassFabMenuDefaults.StaggerDelayMillis,
+    expansionStiffness: Float = Spring.StiffnessLow,
     fabIcon: @Composable (progress: () -> Float) -> Unit = GlassFabMenuDefaults.AddToCloseIcon,
     content: @Composable GlassFabMenuScope.() -> Unit,
 ) {
@@ -440,7 +441,7 @@ fun GlassScope.GlassFabMenu(
 
     LaunchedEffect(expanded) {
         val target = if (expanded) 1f else 0f
-        val spec = GlassFabMenuDefaults.expansionSpec(expanded)
+        val spec = GlassFabMenuDefaults.expansionSpec(expanded, expansionStiffness)
         launch { state.checkedProgress.animateTo(target, spec) }
         val count = state.itemCount
         state.expansions.forEachIndexed { i, expansion ->
