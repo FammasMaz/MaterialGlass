@@ -103,7 +103,7 @@ object GlassFloatingToolbarDefaults {
      * trip. 0 at both ends, so the two are separate shapes at rest. Same as
      * the media controls and the FAB menu.
      */
-    val TravelMergeRadius = 40.dp
+    val TravelMergeRadius = 60.dp
 
     /** The fraction of the tuck the FAB slides at full size before it shrinks away. */
     const val ShrinkDelay = 0.35f
@@ -116,7 +116,7 @@ object GlassFloatingToolbarDefaults {
     val Appearance = GlassAppearance()
 
     /** Same as the media controls. */
-    const val ExpansionStiffness = Spring.StiffnessLow
+    const val ExpansionStiffness = Spring.StiffnessVeryLow
 
     /** Bouncy coming out, calm tucking in. Same spring as the media controls. */
     fun expansionSpec(expanding: Boolean, stiffness: Float = ExpansionStiffness): AnimationSpec<Float> = spring(

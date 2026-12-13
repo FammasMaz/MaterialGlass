@@ -18,25 +18,10 @@ enum class Scene(
         description = "Toolbar, media controls and FAB menu on one toggle over a dot grid, with merge and speed tweaks.",
         content = { ToolbarVsMediaScene() },
     ),
-    ToolbarComparison(
-        title = "Toolbar Comparison",
-        description = "Material3 floating toolbar vs. the glass remake, stacked over the image grid.",
-        content = { ToolbarComparisonScene() },
-    ),
-    Slider(
-        title = "Slider",
-        description = "Glass slider on a translucent card over the image grid.",
-        content = { SliderScene() },
-    ),
     MediaPlayer(
         title = "Media Player",
         description = "A looping video with glass media controls that morph and shove each other on press.",
         content = { MediaPlayerScene() },
-    ),
-    FabMenu(
-        title = "FAB Menu",
-        description = "A glass FAB that turns into a close button, with menu items gooing out of it.",
-        content = { FabMenuScene() },
     ),
     MusicLibrary(
         title = "Music Library",

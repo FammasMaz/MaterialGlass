@@ -94,7 +94,7 @@ object GlassMediaControlsDefaults {
      * midpoint of the trip. Like the toolbar's FAB, they bridge to the play
      * button on the way in and pinch off on the way out.
      */
-    val TravelMergeRadius = 40.dp
+    val TravelMergeRadius = 60.dp
 
     /**
      * The fraction of the collapse spent sliding before the side buttons
@@ -185,7 +185,7 @@ fun GlassScope.GlassMediaControls(
     tintAlpha: Float = GlassMediaControlsDefaults.TintAlpha,
     sidePressGrowth: Dp = GlassMediaControlsDefaults.SidePressGrowth,
     playPressGrowth: Dp = GlassMediaControlsDefaults.PlayPressGrowth,
-    expansionStiffness: Float = Spring.StiffnessLow,
+    expansionStiffness: Float = Spring.StiffnessVeryLow,
 ) {
     val spatialSpec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
     val group = remember { GlassGroup(mergeRadius = 0.dp) }

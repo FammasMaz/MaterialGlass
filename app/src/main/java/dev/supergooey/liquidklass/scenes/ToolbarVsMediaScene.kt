@@ -64,7 +64,7 @@ private val DefaultSeed = Color(0xFF4285F4)
 private data class Tweaks(
     val dark: Boolean = true,
     val seed: Color? = DefaultSeed,
-    val travelMerge: Float = 60f,
+    val travelMerge: Float = GlassFloatingToolbarDefaults.TravelMergeRadius.value,
     val speed: Speed = Speed.VeryLow,
     val recenter: Boolean = true,
 )

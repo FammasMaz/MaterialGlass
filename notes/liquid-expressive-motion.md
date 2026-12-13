@@ -38,7 +38,7 @@ something is happening:
 
 - **Travel:** `travel = 4 * t * (1 - t)`. A bell curve over the travel
   progress that peaks mid-flight and is 0 at both ends. Shapes bridge as they
-  leave and pinch off before they settle. (`TravelMergeRadius = 40dp`)
+  leave and pinch off before they settle. (`TravelMergeRadius = 60dp`)
 - **Squeeze:** a press merges only while it is eating into a gap (§6).
 
 A resting component should read as distinct, tidy M3 shapes. The goo is a
@@ -111,8 +111,8 @@ Use different springs for each direction:
 
 | Direction | Spring |
 |---|---|
-| Out / expand | `DampingRatioLowBouncy`, `StiffnessLow`: flings past its spot, settles back |
-| In / collapse | `DampingRatioNoBouncy`, `StiffnessLow`: slides in and merges smoothly |
+| Out / expand | `DampingRatioLowBouncy`, `StiffnessVeryLow`: flings past its spot, settles back |
+| In / collapse | `DampingRatioNoBouncy`, `StiffnessVeryLow`: slides in and merges smoothly |
 
 Always set `visibilityThreshold = 0.0001f` on progress springs so the tail
 doesn't snap.
@@ -120,9 +120,10 @@ doesn't snap.
 **Keep the main shape still.** Small pieces fly; the big one stays put. The
 media controls' play button never moves: the side buttons come out evenly on
 both sides. When the toolbar recentered around its FAB, the whole pill slid
-sideways on every toggle, and at `StiffnessLow` that read as a jolt. Slowing
-the spring hid it; keeping the pill fixed (the toolbar always as wide as with
-the FAB out) fixes it.
+sideways on every toggle, and at `StiffnessLow` that read as a jolt. If a
+main shape must move (the toolbar recentering), a slow spring
+(`StiffnessVeryLow`, now the default everywhere) with a generous 60dp travel
+merge keeps it smooth.
 
 **Several pieces: one spring each, staggered.** The FAB menu gives every item
 its own `expansion` and launches them `StaggerDelayMillis = 40ms` apart:
@@ -229,15 +230,15 @@ then re-lays out the component without recomposing it. Pass springs in as
 | Press growth (actor) | `slowSpatialSpec` |
 | Neighbor shove (reactor) | `spring(stiffness = 60f, damping = 0.45f)` |
 | Corner morph | `fastSpatialSpec` |
-| Expand (out) | `spring(LowBouncy, StiffnessLow)` |
-| Collapse (in) | `spring(NoBouncy, StiffnessLow)` |
+| Expand (out) | `spring(LowBouncy, StiffnessVeryLow)` |
+| Collapse (in) | `spring(NoBouncy, StiffnessVeryLow)` |
 | Stagger | 40ms, nearest first out, farthest first in |
 | Tint / content color | `defaultEffectsSpec` |
 | Icon swap | `Crossfade(fastEffectsSpec)` |
 | Shrink delay | 35% of collapse |
 | Widen delay | 60% of expand |
 | Content fade window | first 20% of collapse / last 20% of expand |
-| Travel merge | `TravelMergeRadius (40dp) * 4t(1-t)`, per element |
+| Travel merge | `TravelMergeRadius (60dp) * 4t(1-t)` |
 | Press merge | `min(growthShare * (press - shove), gap) * 2.25`, per element |
 | Press growth | Uniform scale: 12dp wider for small pieces, 24dp for large, height by the same factor |
 | Pressed corner | 16dp |

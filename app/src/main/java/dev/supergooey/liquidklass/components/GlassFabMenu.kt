@@ -165,7 +165,7 @@ object GlassFabMenuDefaults {
      * Same as the media controls: generous, so the beads stay stretched
      * between each other and the close button well into the trip.
      */
-    val TravelMergeRadius = 40.dp
+    val TravelMergeRadius = 60.dp
 
     /**
      * The fraction of an item's collapse spent sliding before it starts to
@@ -197,7 +197,7 @@ object GlassFabMenuDefaults {
     val Appearance = GlassAppearance()
 
     /** Bouncy out, calm in, as in the media controls. */
-    fun expansionSpec(expanding: Boolean, stiffness: Float = Spring.StiffnessLow): AnimationSpec<Float> = spring(
+    fun expansionSpec(expanding: Boolean, stiffness: Float = Spring.StiffnessVeryLow): AnimationSpec<Float> = spring(
         dampingRatio = if (expanding) Spring.DampingRatioLowBouncy else Spring.DampingRatioNoBouncy,
         stiffness = stiffness,
         visibilityThreshold = 0.0001f,
@@ -423,12 +423,12 @@ fun GlassScope.GlassFabMenu(
     onExpandedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     colors: GlassFabMenuColors = GlassFabMenuDefaults.primaryColors(),
-    fabSize: GlassFabSize = GlassFabSize.Large,
+    fabSize: GlassFabSize = GlassFabSize.Medium,
     appearance: GlassAppearance = GlassFabMenuDefaults.Appearance,
     travelMergeRadius: Dp = GlassFabMenuDefaults.TravelMergeRadius,
     tintAlpha: Float = GlassFabMenuDefaults.TintAlpha,
     staggerDelayMillis: Long = GlassFabMenuDefaults.StaggerDelayMillis,
-    expansionStiffness: Float = Spring.StiffnessLow,
+    expansionStiffness: Float = Spring.StiffnessVeryLow,
     fabIcon: @Composable (progress: () -> Float) -> Unit = GlassFabMenuDefaults.AddToCloseIcon,
     content: @Composable GlassFabMenuScope.() -> Unit,
 ) {
