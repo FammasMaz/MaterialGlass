@@ -22,6 +22,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Radio
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -45,6 +47,8 @@ import dev.supergooey.liquidklass.components.GlassFloatingToolbarDefaults
 import dev.supergooey.liquidklass.components.GlassHorizontalFloatingToolbar
 import dev.supergooey.liquidklass.components.GlassMediaControls
 import dev.supergooey.liquidklass.components.GlassMediaControlsDefaults
+import dev.supergooey.liquidklass.components.GlassSplitButton
+import dev.supergooey.liquidklass.components.GlassSplitButtonDefaults
 import dev.supergooey.liquidklass.glass.GlassScope
 import dev.supergooey.liquidklass.ui.theme.LiquidKlassTheme
 import kotlin.math.roundToInt
@@ -67,6 +71,7 @@ private data class Tweaks(
     val travelMerge: Float = GlassFloatingToolbarDefaults.TravelMergeRadius.value,
     val speed: Speed = Speed.VeryLow,
     val recenter: Boolean = true,
+    val splitGap: Float = GlassSplitButtonDefaults.Gap.value,
 )
 
 
@@ -75,6 +80,9 @@ private const val ShowTweaks = false
 
 private val ControlsSpacing = 32.dp
 private val ControlsMargin = 16.dp
+
+/** From the status bar to the split button. */
+private val TopGap = 48.dp
 
 /** From the bottom of the group to the nav bar (or the sheet's handle). */
 private val BottomGap = 64.dp
@@ -96,6 +104,7 @@ fun ToolbarVsMediaScene() {
     var tweaks by remember { mutableStateOf(Tweaks()) }
 
     val navBarHeight = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
     // Room for the sheet's peeking drag handle, when it's there.
     val sheetPeekHeight = if (ShowTweaks) DragHandleHeight + navBarHeight else navBarHeight
@@ -112,6 +121,24 @@ fun ToolbarVsMediaScene() {
                         .onSizeChanged { contentSize = it },
                 ) {
                     DotGrid()
+
+                    // Up top. Its trailing side toggles the shared state:
+                    // a circle while everything else is out.
+                    GlassSplitButton(
+                        onLeadingClick = {},
+                        checked = out,
+                        onCheckedChange = { out = it },
+                        gap = tweaks.splitGap.dp,
+                        // Same family as the others: checked deepens to primary,
+                        // like the play button and the FAB menu's close button.
+                        colors = GlassSplitButtonDefaults.primaryColors(),
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = statusBarHeight + TopGap),
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null)
+                        Text("Send")
+                    }
 
                     // The resting group, FAB over media controls over
                     // toolbar, bottom-aligned with a roomy gap above the nav
@@ -237,6 +264,12 @@ private fun TweaksSheet(tweaks: Tweaks, onTweaksChange: (Tweaks) -> Unit) {
         MergeSlider("Travel merge", tweaks.travelMerge, 0f..80f) { onTweaksChange(tweaks.copy(travelMerge = it)) }
         SpeedRow(tweaks.speed) { onTweaksChange(tweaks.copy(speed = it)) }
         SwitchRow("Toolbar recenters", tweaks.recenter) { onTweaksChange(tweaks.copy(recenter = it)) }
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(text = "Split button gap", style = MaterialTheme.typography.titleMedium)
+            ChipRow(listOf(2f, 4f, 8f), tweaks.splitGap, { "${it.roundToInt()}dp" }) {
+                onTweaksChange(tweaks.copy(splitGap = it))
+            }
+        }
     }
 }
 

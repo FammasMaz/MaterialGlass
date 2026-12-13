@@ -172,7 +172,7 @@ fun MusicLibraryScene() {
  * whatever the system theme. Restores the previous look on leaving the scene.
  */
 @Composable
-private fun SystemBarIcons(dark: Boolean) {
+internal fun SystemBarIcons(dark: Boolean) {
     val view = LocalView.current
     val window = (view.context as? Activity)?.window ?: return
     val controller = remember(window, view) { WindowCompat.getInsetsController(window, view) }
