@@ -8,6 +8,11 @@ enum class Scene(
     val description: String,
     val content: @Composable () -> Unit,
 ) {
+    NowPlaying(
+        title = "Now Playing",
+        description = "A podcast player over its artwork: a glass back button, share / overflow split button, media controls and speed group, with M3's wavy progress. The overflow side switches episode, color and dark mode.",
+        content = { NowPlayingScene() },
+    ),
     FloatingToolbar(
         title = "Floating Toolbar",
         description = "The glass floating toolbar on its own. Scroll to tuck the FAB into the pill and bring it back.",
