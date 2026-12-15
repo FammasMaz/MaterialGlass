@@ -66,29 +66,6 @@ object GlassFloatingToolbarDefaults {
     /** Pill to FAB. */
     val FabGap = 8.dp
 
-    /**
-     * Every pressed piece squishes into the same small-cornered rect, as in
-     * the media controls and the FAB menu. A baseline FAB already rests at
-     * 16dp, so its press reads through the growth only.
-     */
-    val PressedCorner = 16.dp
-
-    /**
-     * How much a pressed FAB grows, in width and height, scaling from its
-     * center (unlike the FAB menu's FAB, which grows from its corner). The
-     * half that reaches toward the pill is given up by the pill on the softer
-     * [ShoveStiffness] spring.
-     */
-    val FabPressGrowth = 12.dp
-
-    /**
-     * How much wider a pressed pill gets, like the media controls' play
-     * button: half on each side, and taller by the same factor (uniform
-     * scaling). Toward the FAB it eats into the 8dp gap. The FAB gives the room
-     * up on the softer [ShoveStiffness] spring.
-     */
-    val PillPressGrowth = 24.dp
-
     /** The pill giving way to a FAB press: softer and bouncier than the press. */
     val ShoveStiffness = 60f
     const val ShoveDamping = 0.45f
@@ -243,10 +220,12 @@ fun GlassScope.GlassHorizontalFloatingToolbar(
         val pillHeight = d.PillHeight.roundToPx()
         val fabSize = fabSize.containerSize.toPx()
         val gap = d.FabGap.toPx()
-        val fabHalfGrowth = d.FabPressGrowth.toPx() / 2f
-        val pillHalfGrowth = d.PillPressGrowth.toPx() / 2f
-
         val pillWidth = pill.maxIntrinsicWidth(pillHeight)
+        // Both press as PressShape says, scaling up uniformly about their
+        // centers: the FAB a little (it's small), the pill more. The half
+        // that reaches toward the other piece is given up on its shove.
+        val fabHalfGrowth = PressShape.growth(fabSize) / 2f
+        val pillHalfGrowth = PressShape.growth(pillWidth.toFloat()) / 2f
         // A pill press grows it half outward (nothing to push there) and half
         // toward the FAB. It also gives up a FAB press's growth as that
         // shove catches up. Until a shove catches up, the growth eats the gap.
@@ -255,7 +234,7 @@ fun GlassScope.GlassHorizontalFloatingToolbar(
         // Uniform scaling for its own press only: taller by the same factor
         // its press widens it, about the row's center line. Shoved by a FAB
         // press, it just gets narrower, never shorter.
-        val pillScale = 1f + pp * 2f * pillHalfGrowth / pillWidth
+        val pillScale = PressShape.scale(pp)
         val pillTop = (height - pillHeight * pillScale) / 2f
         val pl = round(pillLeft).toInt()
         val pt = round(pillTop).toInt()
@@ -306,11 +285,9 @@ fun GlassScope.GlassHorizontalFloatingToolbar(
 
 /**
  * The toolbar's pill. A press anywhere on it, its buttons included, squishes
- * it from a pill into the same [GlassFloatingToolbarDefaults.PressedCorner]
- * rect as every other glass press and scales it up uniformly,
- * [GlassFloatingToolbarDefaults.PillPressGrowth] wider, like the media
- * controls' play button. It only watches the touch (it doesn't
- * consume it), so the buttons still get their clicks.
+ * it from a pill into [PressShape]'s rect for its height and scales it up
+ * uniformly, like the media controls' play button. It only watches the touch
+ * (it doesn't consume it), so the buttons still get their clicks.
  */
 @Composable
 private fun GlassScope.GlassToolbarPill(
@@ -341,7 +318,8 @@ private fun GlassScope.GlassToolbarPill(
         shoveSpec = spring(d.ShoveDamping, d.ShoveStiffness),
     )
     // The spring can overshoot past the pressed corner; the shader clamps radii.
-    val corner = lerp(d.PillHeight / 2, d.PressedCorner, squish.value)
+    val pressedCorner = PressShape.corner(d.PillHeight)
+    val corner = lerp(d.PillHeight / 2, pressedCorner, squish.value)
 
     Box(
         modifier = Modifier
@@ -355,7 +333,7 @@ private fun GlassScope.GlassToolbarPill(
             // overlay draws (clipping the ripples to the morphing shape),
             // not applied in place.
             .graphicsLayer {
-                shape = RoundedCornerShape(lerp(d.PillHeight / 2, d.PressedCorner, squish.value.coerceIn(0f, 1f)))
+                shape = RoundedCornerShape(lerp(d.PillHeight / 2, pressedCorner, squish.value.coerceIn(0f, 1f)))
                 clip = true
             }
             .pointerInput(interactionSource) { watchPress(interactionSource) },
@@ -444,7 +422,7 @@ private fun GlassScope.GlassToolbarFab(
     Box(
         modifier = Modifier
             .glass(
-                corners = GlassCorners(lerp(fabSize.corner, d.PressedCorner, squish)),
+                corners = GlassCorners(lerp(fabSize.corner, PressShape.corner(fabSize.containerSize), squish)),
                 tint = colors.fabContainerColor.copy(alpha = tintAlpha),
                 group = group,
                 scale = 1f - shrink,

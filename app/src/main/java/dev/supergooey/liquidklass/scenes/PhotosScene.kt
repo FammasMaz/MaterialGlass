@@ -68,6 +68,7 @@ import coil3.compose.AsyncImage
 import dev.supergooey.liquidklass.R
 import dev.supergooey.liquidklass.components.GlassSplitButton
 import dev.supergooey.liquidklass.components.GlassSplitButtonDefaults
+import dev.supergooey.liquidklass.components.PressShape
 import dev.supergooey.liquidklass.components.PressSpring
 import dev.supergooey.liquidklass.glass.GlassCorners
 import dev.supergooey.liquidklass.glass.GlassScope
@@ -80,8 +81,6 @@ private val StartSeed = Seeds.indexOf(Color(0xFF4285F4))
 private val BarMargin = 16.dp
 private val BarTopGap = 8.dp
 private val BarHeight = 56.dp
-private val PressGrowth = 12.dp
-private val PressedCorner = 16.dp
 private val CellSpacing = 2.dp
 /** About three columns on a phone: fewer, bigger photos. */
 private val MinCellSize = 128.dp
@@ -342,8 +341,8 @@ private fun GlassScope.GlassCircleButton(
 
 /**
  * A lone glass piece in the bar, pressing like the split button's sides:
- * grows uniformly from its center and squishes to [PressedCorner], on the
- * same calm springs. [scale] shrinks the glass (and fades its content) away.
+ * squishes and scales up from its center as [PressShape] says, on the same
+ * calm springs. [scale] shrinks the glass (and fades its content) away.
  */
 @Composable
 private fun GlassScope.GlassPressable(
@@ -372,15 +371,15 @@ private fun GlassScope.GlassPressable(
                 val height = BarHeight.toPx()
                 val natural = measurable.maxIntrinsicWidth(height.roundToInt()).coerceAtLeast(minWidth.roundToPx())
                 val p = press.value.coerceAtLeast(0f)
-                val w = natural + p * PressGrowth.toPx()
-                val h = height * (w / natural)
+                val w = natural * PressShape.scale(p)
+                val h = height * PressShape.scale(p)
                 val placeable = measurable.measure(Constraints.fixed(w.roundToInt(), h.roundToInt()))
                 layout(natural, height.roundToInt()) {
                     placeable.place(((natural - placeable.width) / 2f).roundToInt(), ((height - placeable.height) / 2f).roundToInt())
                 }
             }
             .glass(
-                corners = GlassCorners(lerp(restCorner, PressedCorner, squish)),
+                corners = GlassCorners(lerp(restCorner, PressShape.corner(BarHeight), squish)),
                 tint = MaterialTheme.colorScheme.primaryContainer.copy(alpha = GlassSplitButtonDefaults.TintAlpha),
                 scale = scale.coerceAtLeast(0f),
                 appearance = GlassSplitButtonDefaults.Appearance,

@@ -47,27 +47,12 @@ object GlassMediaControlsDefaults {
     val PlayWidth = 128.dp
     val Spacing = 8.dp
 
-    /**
-     * How far a pressed side button widens, taken from the play button. It
-     * scales uniformly, so it gets taller by the same factor.
-     */
-    val SidePressGrowth = 12.dp
-
-    /**
-     * How far a pressed play button stretches, taken equally from both
-     * sides, and taller by the same factor.
-     */
-    val PlayPressGrowth = 24.dp
-
     // Play button: a pill while paused, a rounded rect while playing.
     val PausedCorner = Height / 2
     val PlayingCorner = 24.dp
 
     // Side buttons: tall pills at rest.
     val SideCorner = Height / 2
-
-    /** Every button presses into the same small-cornered rect. */
-    val PressedCorner = 16.dp
 
     val SideIconSize = 32.dp
     val PlayIconSize = 40.dp
@@ -161,15 +146,14 @@ data class GlassMediaControlsColors(
  * shrink away, like the glass floating toolbar's FAB. The whole thing changes
  * width as they travel, so a centered parent keeps it centered.
  *
- * Presses trade space between the buttons, and every pressed button morphs
- * into the same small-cornered rect and scales up uniformly (taller by the
- * factor its press widens it). Neighbors only get narrower and pushed. The pressed button grows ahead of its
+ * Presses trade space between the buttons. Every pressed button presses as
+ * [PressShape] says: into the small-cornered rect for its height, scaled up
+ * uniformly. Neighbors only get narrower and pushed. The pressed button grows ahead of its
  * neighbors giving way, so it squeezes the gap and blobs into them, then
  * shoves them clear: held, the gaps are back to [GlassMediaControlsDefaults.Spacing].
- * - A pressed side button widens a little, taking the room from the play
- *   button.
- * - A pressed play button stretches, squeezing both side buttons (or, with
- *   them tucked away, just growing).
+ * - A pressed side button takes its room from the play button.
+ * - A pressed play button squeezes both side buttons (or, with them tucked
+ *   away, just grows).
  */
 @Composable
 fun GlassScope.GlassMediaControls(
@@ -183,11 +167,12 @@ fun GlassScope.GlassMediaControls(
     pressMergeRadius: Dp = GlassMediaControlsDefaults.PressMergeRadius,
     travelMergeRadius: Dp = GlassMediaControlsDefaults.TravelMergeRadius,
     tintAlpha: Float = GlassMediaControlsDefaults.TintAlpha,
-    sidePressGrowth: Dp = GlassMediaControlsDefaults.SidePressGrowth,
-    playPressGrowth: Dp = GlassMediaControlsDefaults.PlayPressGrowth,
     expansionStiffness: Float = Spring.StiffnessVeryLow,
 ) {
     val spatialSpec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
+    val sidePressGrowth = PressShape.growth(GlassMediaControlsDefaults.SideWidth)
+    val playPressGrowth = PressShape.growth(GlassMediaControlsDefaults.PlayWidth)
+    val pressedCorner = PressShape.corner(GlassMediaControlsDefaults.Height)
     val group = remember { GlassGroup(mergeRadius = 0.dp) }
     // 0 = at rest, 1 = fully pressed. Read only during measure, so a press
     // re-lays out the row without recomposing it.
@@ -253,7 +238,7 @@ fun GlassScope.GlassMediaControls(
                 shoveSpec = shoveSpec,
                 gapGrowth = sidePressGrowth,
                 restCorner = GlassMediaControlsDefaults.SideCorner,
-                pressedCorner = GlassMediaControlsDefaults.PressedCorner,
+                pressedCorner = pressedCorner,
                 enabled = playing,
                 scale = 1f - shrink,
                 contentAlpha = sideIconAlpha,
@@ -276,7 +261,7 @@ fun GlassScope.GlassMediaControls(
                 } else {
                     GlassMediaControlsDefaults.PausedCorner
                 },
-                pressedCorner = GlassMediaControlsDefaults.PressedCorner,
+                pressedCorner = pressedCorner,
                 tint = playTint,
                 group = group,
                 appearance = appearance,
@@ -299,7 +284,7 @@ fun GlassScope.GlassMediaControls(
                 shoveSpec = shoveSpec,
                 gapGrowth = sidePressGrowth,
                 restCorner = GlassMediaControlsDefaults.SideCorner,
-                pressedCorner = GlassMediaControlsDefaults.PressedCorner,
+                pressedCorner = pressedCorner,
                 enabled = playing,
                 scale = 1f - shrink,
                 contentAlpha = sideIconAlpha,
@@ -345,11 +330,7 @@ fun GlassScope.GlassMediaControls(
         // Uniform scaling for the pressed button only: taller by the same
         // factor its own press widens it, about the row's center line. A
         // squeezed neighbor just gets narrower (and pushed), never shorter.
-        val ownScale = floatArrayOf(
-            1f + r * growth / side,
-            1f + p * playGrowth / playBase,
-            1f + f * growth / side,
-        )
+        val ownScale = floatArrayOf(PressShape.scale(r), PressShape.scale(p), PressShape.scale(f))
         val tops = IntArray(3)
         val (replay, play, forward) = measurables.mapIndexed { i, measurable ->
             val h = height * ownScale[i]

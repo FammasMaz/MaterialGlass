@@ -155,22 +155,31 @@ No ripples (`indication = null`). Pressing is shown by the glass itself, and
 **every pressable piece gets the same treatment**. The FAB / close button
 is not a special case:
 
-1. **Morph** to the same small-cornered rect (`PressedCorner = 16dp`) from its
-   resting shape, on `motionScheme.fastSpatialSpec()`. The shape changes
-   faster than the size, so it reads as a squish. A small FAB already rests
-   at 16dp, so its press reads through growth alone.
-2. **Scale up a little, uniformly**: taller by the same factor it's wider,
-   about its center, taking the space from its neighbors (§3). Media
-   controls: side buttons 12dp wider, play 24dp (both about 18dp taller).
-   Toolbar pill: 24dp wider, half on each side.
+The geometry lives in `PressShape` (components/PressShape.kt), taken from
+the split button, which felt like squishing the glass without being loud.
+Springs stay each component's own (§3; the split button's are calmer).
+
+1. **Morph** into one even rounded rect, every corner at
+   `PressShape.corner(height)`: the split button's per-size steps (32dp → 8,
+   40 → 12, 56–64 → 16, 96 → 20, 136 → 24), on
+   `motionScheme.fastSpatialSpec()`. The shape changes faster than the size,
+   so it reads as a squish. Round corners tighten; tight ones (the split
+   button's and a connected button group's inner corners) round up to it. A
+   baseline FAB already rests at 16dp, so its press reads through growth
+   alone.
+2. **Scale up a little, uniformly**: `PressShape.Scale` (1.12×) in width
+   and height, about its center, taking the space from its neighbors (§3).
+   Pieces of the same height grow equally tall, so a narrow piece next to a
+   wide one (the split button's chevron side) doesn't shoot up past it. The
+   button group uses it too, in place of M3's width-only stretch.
 3. **Neighbors squish and get pushed, never shrink across.** Only the
    pressed piece scales. A neighbor gets narrower along the layout axis and
    moves over, as in the FAB menu's stack; its height doesn't change.
 4. **Grow from the anchor, if there is one.** The FAB menu's FAB is anchored
    top-end (the items come out of that corner), so it keeps its trailing and
-   bottom edges put and grows 12dp toward the leading edge and 8dp up. The
-   toolbar's FAB has no such anchor: it scales 12dp uniformly from its
-   center, like every other piece in a row.
+   bottom edges put and grows toward the leading edge and up. The toolbar's
+   FAB has no such anchor: it scales from its center, like every other piece
+   in a row.
 5. **The whole shape presses, even with buttons inside.** The toolbar pill
    squishes and scales on a press anywhere on it, its buttons included. It
    watches the touch on the Initial pass without consuming it, so the
@@ -261,10 +270,9 @@ How they change:
 | Content fade window | first 20% of collapse / last 20% of expand |
 | Travel merge | `TravelMergeRadius (60dp) * 4t(1-t)`, the only merge to tune |
 | Press / resting merge | None in new components (legacy press merge in media controls and FAB menu) |
-| Press growth | Uniform scale: 12dp wider for small pieces, 24dp for large, height by the same factor |
-| FAB press growth | FAB menu: 12dp toward the leading edge, 8dp up, from its top-end anchor. Toolbar: 12dp uniform from the center |
+| Press growth | `PressShape.Scale` (1.12×), uniform. FAB menu FAB from its top-end anchor; everything else from its center |
 | Neighbors | Squish along the layout axis and get pushed; height unchanged |
-| Pressed corner | 16dp |
+| Pressed corner | `PressShape.corner(height)`: 8 / 12 / 16 / 20 / 24dp at 32 / 40 / 56 / 96 / 136dp, every corner |
 | Press-and-release threshold | 0.75 |
 
 ## Checklist for a new component

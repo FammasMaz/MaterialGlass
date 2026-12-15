@@ -59,12 +59,11 @@ import kotlin.math.roundToInt
  * M3 Expressive's split button sizes (`SplitButton{XSmall…XLarge}Tokens` in
  * material3 1.5.0-alpha27), except [innerCorner]: about double M3's (Medium
  * 8dp instead of 4dp), softer and more playful at the seam, and kinder to the
- * glass bevel. [pressedCorner] and [pressGrowth] are ours too: every glass
- * press squishes toward a small rounded rect and grows a little.
+ * glass bevel.
  *
- * M3 presses only the inner corners (4dp → 12dp at Medium). The glass press
- * squishes the whole piece to [pressedCorner], which is the same direction
- * for the inner corners and keeps one press formula across components.
+ * The press is [PressShape]'s, which started here: M3 presses only the inner
+ * corners (4dp → 12dp at Medium); the glass press squishes the whole piece
+ * to one even rounded rect, the same direction for the inner corners.
  */
 enum class GlassSplitButtonSize(
     val height: Dp,
@@ -75,14 +74,12 @@ enum class GlassSplitButtonSize(
     val trailingIconSize: Dp,
     val iconLabelSpacing: Dp,
     val innerCorner: Dp,
-    val pressedCorner: Dp,
-    val pressGrowth: Dp,
 ) {
-    ExtraSmall(32.dp, 12.dp, 10.dp, 13.dp, 20.dp, 22.dp, 4.dp, 6.dp, 8.dp, 8.dp),
-    Small(40.dp, 16.dp, 12.dp, 13.dp, 20.dp, 22.dp, 8.dp, 6.dp, 12.dp, 8.dp),
-    Medium(56.dp, 24.dp, 24.dp, 15.dp, 24.dp, 26.dp, 8.dp, 8.dp, 16.dp, 12.dp),
-    Large(96.dp, 48.dp, 48.dp, 29.dp, 32.dp, 38.dp, 12.dp, 12.dp, 20.dp, 24.dp),
-    ExtraLarge(136.dp, 64.dp, 64.dp, 43.dp, 40.dp, 50.dp, 16.dp, 16.dp, 24.dp, 24.dp),
+    ExtraSmall(32.dp, 12.dp, 10.dp, 13.dp, 20.dp, 22.dp, 4.dp, 6.dp),
+    Small(40.dp, 16.dp, 12.dp, 13.dp, 20.dp, 22.dp, 8.dp, 6.dp),
+    Medium(56.dp, 24.dp, 24.dp, 15.dp, 24.dp, 26.dp, 8.dp, 8.dp),
+    Large(96.dp, 48.dp, 48.dp, 29.dp, 32.dp, 38.dp, 12.dp, 12.dp),
+    ExtraLarge(136.dp, 64.dp, 64.dp, 43.dp, 40.dp, 50.dp, 16.dp, 16.dp),
 }
 
 /**
@@ -308,18 +305,17 @@ internal class GlassSplitButtonState {
     val trailingShove = Animatable(0f)
 
     /**
-     * The wider side's resting width, from the last layout. Both sides scale
-     * their height by the factor a [GlassSplitButtonSize.pressGrowth] widens
-     * this one, so they grow equally tall. Plain (not snapshot) state: it
-     * only matters mid-press, when the press itself re-lays them out.
+     * Each side's resting width, from the last layout: a press grows a side
+     * by [PressShape.Scale] of it. Plain (not snapshot) state: it only
+     * matters mid-press, when the press itself re-lays them out.
      */
-    var scaleReferenceWidth = 0f
+    val restWidths = FloatArray(2)
 
     /** Piece 0 leading, piece 1 trailing. */
-    fun trade(growthPx: Float) = pressTrade(
+    fun trade() = pressTrade(
         press = floatArrayOf(leadingPress.value, trailingPress.value),
         shove = floatArrayOf(leadingShove.value, trailingShove.value),
-        growth = floatArrayOf(growthPx, growthPx),
+        growth = FloatArray(2) { PressShape.growth(restWidths[it]) },
     )
 }
 
@@ -328,14 +324,12 @@ internal class GlassSplitButtonState {
  * toggle, two glass shapes a [gap] apart in one [GlassGroup], fully round on
  * the outside with small inner corners.
  *
- * - **Press** either side and it squishes toward the size's pressed corner
- *   and grows, taking the room from the other side on a softer, lagging
- *   spring. Both sides grow equally tall: the height factor is the wider
- *   side's, not each side's own (the other components' "taller by the factor
- *   it's wider" would make a narrow icon side shoot up past a wide label). The growth runs ahead of the other side giving way, so it eats
- *   the seam and the two fuse for a moment ([pressMergeRadius]), then pinch
- *   apart as the other side catches up. On release the other side bounces
- *   back past its size.
+ * - **Press** either side and it squishes into [PressShape]'s pressed corner
+ *   for the size and scales up by [PressShape.Scale], taking the room from
+ *   the other side on a softer, lagging spring. Both sides are the same
+ *   height, so they grow equally tall. The growth runs ahead of the other
+ *   side giving way, so it eats the seam and the two fuse for a moment
+ *   ([pressMergeRadius]), then pinch apart as the other side catches up.
  * - **Checked**, the trailing side's inner corners round off fully (a
  *   circle around M3's chevron, a pill around a label), its tint changes to
  *   the checked pair, and its content gets the progress to turn an icon.
@@ -379,15 +373,13 @@ fun GlassScope.GlassSplitButton(
         state.checked.animateTo(if (checked) 1f else 0f, GlassSplitButtonDefaults.checkedSpec(checkedStiffness))
     }
 
-    val density = LocalDensity.current
-    val growthPx = with(density) { size.pressGrowth.toPx() }
-    val gapPx = with(density) { gap.toPx() }
+    val gapPx = with(LocalDensity.current) { gap.toPx() }
     // How far a side's press is squeezing the seam, as merge radius: fused
     // once its growth has eaten the whole gap, crisp again once the other
     // side has given way.
     fun seamMerge(piece: Int): Dp {
-        val lead = state.trade(growthPx).leads[piece]
-        val reach = if (gapPx > 0f) gapPx else growthPx
+        val lead = state.trade().leads[piece]
+        val reach = if (gapPx > 0f) gapPx else PressShape.growth(state.restWidths[piece]).coerceAtLeast(1f)
         return pressMergeRadius * (lead / reach).coerceIn(0f, 1f)
     }
 
@@ -406,8 +398,7 @@ fun GlassScope.GlassSplitButton(
             SplitSide(
                 press = state.leadingPress,
                 shove = state.leadingShove,
-                widthDelta = { state.trade(growthPx).sizes[0] },
-                scaleReferenceWidth = { state.scaleReferenceWidth },
+                widthDelta = { state.trade().sizes[0] },
                 size = size,
                 restCorners = GlassCorners(topStart = full, topEnd = size.innerCorner, bottomEnd = size.innerCorner, bottomStart = full),
                 tint = colors.leadingContainerColor.withTint(tintAlpha),
@@ -424,8 +415,7 @@ fun GlassScope.GlassSplitButton(
             SplitSide(
                 press = state.trailingPress,
                 shove = state.trailingShove,
-                widthDelta = { state.trade(growthPx).sizes[1] },
-                scaleReferenceWidth = { state.scaleReferenceWidth },
+                widthDelta = { state.trade().sizes[1] },
                 size = size,
                 restCorners = GlassCorners(topStart = trailingInner, topEnd = full, bottomEnd = full, bottomStart = trailingInner),
                 tint = trailingTint.withTint(tintAlpha),
@@ -451,10 +441,11 @@ fun GlassScope.GlassSplitButton(
         // that animates its width carries the glass with it.
         val leading = measurables[0].measure(Constraints())
         val trailing = measurables[1].measure(Constraints())
-        val trade = state.trade(growthPx)
+        val trade = state.trade()
         val leadingRest = leading.width - trade.sizes[0]
         val trailingRest = trailing.width - trade.sizes[1]
-        state.scaleReferenceWidth = maxOf(leadingRest, trailingRest)
+        state.restWidths[0] = leadingRest
+        state.restWidths[1] = trailingRest
         val restWidth = leadingRest + gapPx + trailingRest
         val height = size.height.toPx()
         val centerY = height / 2f
@@ -469,20 +460,19 @@ fun GlassScope.GlassSplitButton(
 }
 
 /** The glass tint for a container color: its own alpha (clear stays clear) scaled by [tintAlpha]. */
-private fun Color.withTint(tintAlpha: Float) = copy(alpha = alpha * tintAlpha)
+internal fun Color.withTint(tintAlpha: Float) = copy(alpha = alpha * tintAlpha)
 
 /**
  * One side of the split button. Its glass hugs its content, which reports its
  * own width plus [widthDelta] (the press trade) and the size's height,
- * scaled up by its own press at the factor [scaleReferenceWidth] sets. So content that animates its width
- * (a label changing) carries the glass along.
+ * scaled up by its own press. So content that animates its width (a label
+ * changing) carries the glass along.
  */
 @Composable
 private fun GlassScope.SplitSide(
     press: Animatable<Float, *>,
     shove: Animatable<Float, *>,
     widthDelta: () -> Float,
-    scaleReferenceWidth: () -> Float,
     size: GlassSplitButtonSize,
     restCorners: GlassCorners,
     tint: Color,
@@ -509,7 +499,7 @@ private fun GlassScope.SplitSide(
         targetValue = if (pressed) 1f else 0f,
         animationSpec = GlassSplitButtonDefaults.MotionScheme.fastSpatialSpec(),
     )
-    val corners = restCorners.lerpTo(GlassCorners(size.pressedCorner), squish)
+    val corners = restCorners.lerpTo(GlassCorners(PressShape.corner(size.height)), squish)
 
     Box(
         modifier = Modifier
@@ -554,11 +544,7 @@ private fun GlassScope.SplitSide(
                         val placeable = measurable.measure(Constraints())
                         val natural = placeable.width.toFloat().coerceAtLeast(1f)
                         val w = (natural + widthDelta()).coerceAtLeast(0f)
-                        // The shared factor, so both sides press equally tall.
-                        // Falls back to its own width before the first layout.
-                        val reference = scaleReferenceWidth().takeIf { it > 0f } ?: natural
-                        val scale = 1f + press.value.coerceAtLeast(0f) * size.pressGrowth.toPx() / reference
-                        val h = size.height.toPx() * scale
+                        val h = size.height.toPx() * PressShape.scale(press.value)
                         layout(w.roundToInt(), h.roundToInt()) {
                             // Centered, spilling past the glass when the
                             // other side's press squeezes it.
@@ -574,7 +560,7 @@ private fun GlassScope.SplitSide(
     }
 }
 
-private fun GlassCorners.lerpTo(other: GlassCorners, t: Float) = GlassCorners(
+internal fun GlassCorners.lerpTo(other: GlassCorners, t: Float) = GlassCorners(
     topStart = lerp(topStart, other.topStart, t),
     topEnd = lerp(topEnd, other.topEnd, t),
     bottomEnd = lerp(bottomEnd, other.bottomEnd, t),

@@ -121,28 +121,6 @@ object GlassFabMenuDefaults {
     /** Between items. Tight: anything past 2 * 4dp of merge radius fuses them. */
     val ItemGap = 4.dp
 
-    /** Every pressed piece squishes into the same small-cornered rect, as in the media controls. */
-    val PressedCorner = 16.dp
-
-    /** How far a pressed item widens, toward the leading edge (the trailing edge stays put). */
-    val ItemPressGrowth = 12.dp
-
-    /**
-     * How much taller a pressed item gets, taken from its neighbors above and
-     * below (split between them; all from the one below for the top item),
-     * so the stack's height never changes. The bottom item's neighbor below
-     * is the close button, which squishes too.
-     */
-    val ItemPressStretch = 8.dp
-
-    /**
-     * How much taller the pressed FAB / close button gets, upward. Open, it
-     * takes the room from the bottom item, like any item press. It also
-     * widens by [ItemPressGrowth] toward the leading edge, so every press in
-     * the menu is the same: grow a little, square up.
-     */
-    val FabPressGrowth = 8.dp
-
     /**
      * Turns how far a press has squeezed a gap into merge radius, as in the
      * media controls (18dp for their 8dp gap). Two shapes `gap` apart bridge
@@ -288,6 +266,19 @@ internal class GlassFabMenuState {
     /** How many items the layout last measured, for the top-first closing order. */
     var itemCount by mutableIntStateOf(0)
 
+    /** The FAB's size, for how far its press grows. Set by the menu. */
+    var fabSize = GlassFabSize.Medium
+
+    /** The FAB's current side, from the FAB's size to the close button's. */
+    fun fabLength(): Dp = lerp(fabSize.containerSize, GlassFabMenuDefaults.CloseButtonSize, checkedProgress.value.coerceIn(0f, 1f))
+
+    /**
+     * How much taller piece [piece] gets fully pressed ([PressShape]'s
+     * scale): the FAB / close button by its side, an item by its height.
+     */
+    fun pressGrowth(piece: Int): Dp =
+        PressShape.growth(if (piece == 0) fabLength() else GlassFabMenuDefaults.ItemHeight)
+
     // Presses, bottom (0) to top, and the close button's. Each press drives
     // its own piece; its shove (the same press on a softer spring) drives how
     // far its neighbors have given way.
@@ -339,9 +330,7 @@ internal class GlassFabMenuState {
         // Piece j's neighbor below / above, if it has one.
         fun hasBelow(j: Int) = j > 1 || (j == 1 && linked)
         fun hasAbove(j: Int) = j + 1 < pieces && (j > 0 || linked)
-        val growth = FloatArray(pieces) { j ->
-            if (j == 0) GlassFabMenuDefaults.FabPressGrowth.toPx() else GlassFabMenuDefaults.ItemPressStretch.toPx()
-        }
+        val growth = FloatArray(pieces) { j -> pressGrowth(j).toPx() }
         // Clamped: only presses take space. Shoves aren't: their dip below
         // 0 on release is the neighbors bouncing back past their size.
         val press = FloatArray(pieces) { j ->
@@ -381,7 +370,7 @@ internal class GlassFabMenuState {
         if (neighbors == 0) return 0.dp
         val press = (if (piece == 0) fabPress.value else itemPresses[piece - 1].value).coerceAtLeast(0f)
         val shove = if (piece == 0) fabShove.value else itemShoves[piece - 1].value
-        val growth = if (piece == 0) GlassFabMenuDefaults.FabPressGrowth else GlassFabMenuDefaults.ItemPressStretch
+        val growth = pressGrowth(piece)
         val lead = growth / neighbors * (press - shove).coerceAtLeast(0f)
         // The widest gap it's squeezing bounds how far it needs to reach.
         val gap = if (piece <= 1) GlassFabMenuDefaults.CloseButtonGap else GlassFabMenuDefaults.ItemGap
@@ -434,6 +423,7 @@ fun GlassScope.GlassFabMenu(
 ) {
     val group = remember { GlassGroup(mergeRadius = 0.dp) }
     val state = remember { GlassFabMenuState() }
+    SideEffect { state.fabSize = fabSize }
     val currentOnExpandedChange by rememberUpdatedState(onExpandedChange)
     val stableOnExpandedChange = remember { { value: Boolean -> currentOnExpandedChange(value) } }
 
@@ -505,7 +495,6 @@ fun GlassScope.GlassFabMenu(
         val itemHeight = GlassFabMenuDefaults.ItemHeight.toPx()
         val itemGap = GlassFabMenuDefaults.ItemGap.toPx()
         val closeGap = GlassFabMenuDefaults.CloseButtonGap.toPx()
-        val pressGrowth = GlassFabMenuDefaults.ItemPressGrowth.toPx()
         val fabSlot = fabSize.containerSize.roundToPx()
 
         val fabPlaceable = fab.measure(Constraints.fixed(fabSlot, fabSlot))
@@ -551,7 +540,9 @@ fun GlassScope.GlassFabMenu(
             val widen = ((e - GlassFabMenuDefaults.WidenDelay) / (1f - GlassFabMenuDefaults.WidenDelay))
                 .coerceIn(0f, 1f)
             val press = state.itemPresses[i].value.coerceAtLeast(0f)
-            val w = (lerp(itemHeight, fullWidths[i].toFloat(), widen) + press * pressGrowth).roundToInt()
+            // Wider by the same factor its press makes it taller, toward
+            // the leading edge (the trailing edge stays put).
+            val w = (lerp(itemHeight, fullWidths[i].toFloat(), widen) * PressShape.scale(press)).roundToInt()
             // Rounds this item's edges, not its height: rounding each height
             // on its own and stacking them adds the errors up the stack, so
             // items no press touches would jump a pixel or two as the
@@ -585,9 +576,9 @@ fun GlassScope.GlassFabMenu(
  * A menu item: a 56dp glass pill with an icon and a label, hugging its
  * content. It comes out of the close button as a circle and unrolls into
  * the pill. Pressed, it works like a media controls button turned vertical:
- * it squishes toward [GlassFabMenuDefaults.PressedCorner], widens toward the
- * leading edge and grows taller, taking the room from its neighbors above
- * and below (the close button included), which squish to make it. It grows
+ * it squishes toward [PressShape]'s corner and scales up uniformly, wider
+ * toward the leading edge and taller by taking the room from its neighbors
+ * above and below (the close button included), which squish to make it. It grows
  * ahead of them giving way, so it squeezes the gaps and blobs into them for
  * a moment, then they bounce back on release.
  *
@@ -668,7 +659,7 @@ fun GlassFabMenuScope.GlassFabMenuItem(
             modifier = modifier
                 .layoutId(slot)
                 .glass(
-                    corners = GlassCorners(lerp(GlassFabMenuDefaults.ItemCorner, GlassFabMenuDefaults.PressedCorner, squish)),
+                    corners = GlassCorners(lerp(GlassFabMenuDefaults.ItemCorner, PressShape.corner(GlassFabMenuDefaults.ItemHeight), squish)),
                     tint = colors.itemContainerColor.copy(alpha = tintAlpha),
                     group = group,
                     scale = 1f - shrink,
@@ -786,8 +777,8 @@ private suspend fun PointerInputScope.sweepPress(
  * The FAB that turns into the close button. Its layout size stays the FAB
  * slot; the glass inside shrinks to the 56dp circle anchored top-end, deepens
  * its tint, and turns its icon. Pressed, it works like an item: squishes
- * toward [GlassFabMenuDefaults.PressedCorner] and grows a little, upward and
- * toward the leading edge, taking the room from the bottom item while open.
+ * toward [PressShape]'s corner and scales up a little, upward and toward the
+ * leading edge, taking the room from the bottom item while open.
  * Pressing the bottom item squishes it.
  */
 @Composable
@@ -825,7 +816,8 @@ private fun GlassScope.GlassToggleFab(
     // Unclamped: the opening bounce carries the corner (and size) a little
     // past the circle and back. The shader clamps radii to a stadium.
     val restCorner = lerp(fabSize.corner, GlassFabMenuDefaults.CloseButtonCorner, p)
-    val corner = lerp(restCorner, GlassFabMenuDefaults.PressedCorner, squish)
+    val pressedCorner = PressShape.corner(lerp(fabSize.containerSize, GlassFabMenuDefaults.CloseButtonSize, pc))
+    val corner = lerp(restCorner, pressedCorner, squish)
     val tint = lerp(colors.fabContainerColor, colors.closeContainerColor, pc).copy(alpha = tintAlpha)
     val contentColor = lerp(colors.fabContentColor, colors.closeContentColor, pc)
 
@@ -839,7 +831,7 @@ private fun GlassScope.GlassToggleFab(
                 // squishes it; wider toward the leading edge when pressed.
                 // Its bottom and trailing edges stay put.
                 val delta = heightDelta()
-                val w = size + press.value.coerceAtLeast(0f) * GlassFabMenuDefaults.ItemPressGrowth.toPx()
+                val w = size * PressShape.scale(press.value)
                 // Rounds edges, not sizes, so the fixed bottom and trailing
                 // edges never wobble a pixel as the other two move.
                 val top = round(-delta).toInt()

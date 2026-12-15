@@ -1,127 +1,101 @@
 package dev.supergooey.liquidklass.components
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ToggleButtonColors
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import dev.supergooey.liquidklass.glass.GlassAppearance
 import dev.supergooey.liquidklass.glass.GlassCorners
 import dev.supergooey.liquidklass.glass.GlassGroup
 import dev.supergooey.liquidklass.glass.GlassScope
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.scan
-import kotlinx.coroutines.launch
-import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * The two M3 Expressive button group types.
- *
- * - [Standard]: separate round buttons 12dp apart. A pressed button widens and
- *   squeezes its neighbors, and flattens its corners.
- * - [Connected]: segmented-style buttons 2dp apart, with fully rounded outer
- *   corners and small inner ones. Pressing tightens the inner corners and
- *   selecting rounds the button off completely. The width stays fixed.
+ * Container colors tint the glass; content colors go on top. A checked
+ * button changes to its checked pair. A transparent container leaves the
+ * glass clear.
  */
-enum class GlassButtonGroupType { Standard, Connected }
+@Immutable
+data class GlassButtonGroupColors(
+    val containerColor: Color,
+    val contentColor: Color,
+    val checkedContainerColor: Color,
+    val checkedContentColor: Color,
+)
 
 /**
- * Metrics copied from M3's small (40dp) button group tokens, except the press
- * stretch, which is pushed further than M3's for a more liquid feel.
+ * The group looks like the split button, which is what M3's connected button
+ * group is next to: the same sizes ([GlassSplitButtonSize]), seam, glass,
+ * tint and color family.
  */
 object GlassButtonGroupDefaults {
-    val Height = 40.dp
-    val StandardSpacing = 12.dp
-    val ConnectedSpacing = 2.dp
+    /** The split button's seam. */
+    val Gap = GlassSplitButtonDefaults.Gap
 
-    /** ToggleButton's small padding, for text-only buttons. */
-    val ContentPadding = PaddingValues(horizontal = 16.dp)
+    const val TintAlpha = GlassSplitButtonDefaults.TintAlpha
 
-    /** What M3's toggleableItem uses for a button with a leading icon. */
-    val ButtonWithIconContentPadding = PaddingValues(start = 16.dp, end = 24.dp)
+    /** The split button's glass, tuned for these heights. */
+    val Appearance: GlassAppearance = GlassSplitButtonDefaults.Appearance
 
-    /**
-     * How far a pressed standard button grows, as a fraction of its width.
-     * M3 uses 0.15.
-     */
-    const val ExpandedRatio = 0.35f
+    /** The split button's leading padding, on both sides of each label. */
+    fun contentPadding(size: GlassSplitButtonSize) = PaddingValues(horizontal = size.leadingStartPadding)
 
     /**
-     * The most a pressed button can take from each neighbor. M3 uses the
-     * neighbor's end padding (24dp for an icon button), which caps the
-     * stretch well before [ExpandedRatio] does.
+     * The rest of the components' rule: primaryContainer at rest, primary for
+     * the selected one, like the split button's checked side.
      */
-    val CompressionLimit = 40.dp
-
-    // Standard group: ToggleButtonDefaults' small shapes (round at rest).
-    val PressedCorner = 8.dp
-    val CheckedCorner = 12.dp
-
-    // Connected group: inner corners between neighboring buttons.
-    val InnerCorner = 8.dp
-    val PressedInnerCorner = 4.dp
-
-    // Tint strength of the container colors over the glass.
-    const val TintAlpha = 0.35f
-    const val CheckedTintAlpha = 0.85f
-
-    /**
-     * How far a fully pressed standard button reaches to blob with its
-     * neighbors. Two shapes `gap` apart only bridge once the radius passes
-     * 2 * gap, so this is a bit past twice [StandardSpacing]: enough for a
-     * pinched bridge without fusing the row into one bar.
-     */
-    val PressMergeRadius = 26.dp
-
-    /** A gentler bend than the toolbar default, sized for 40dp-tall buttons. */
-    val Appearance = GlassAppearance(
-        bevelWidth = 14.dp,
-        extrusion = 6.dp,
-        strength = 40f,
-        aberration = 12f,
-        blurRadius = 6.dp
-    )
+    @Composable
+    fun primaryColors() = with(MaterialTheme.colorScheme) {
+        GlassButtonGroupColors(
+            containerColor = primaryContainer,
+            contentColor = onPrimaryContainer,
+            checkedContainerColor = primary,
+            checkedContentColor = onPrimary,
+        )
+    }
 }
 
 /**
- * Glass remake of M3 Expressive's button group: a row of toggle buttons whose
- * glass shapes share one [GlassGroup], so the whole row renders in one pass
- * and can blob together at the seams: always, via [mergeRadius], or only
- * around a pressed button, via [pressMergeRadius].
+ * Glass remake of M3 Expressive's connected button group, styled like the
+ * split button: a row of toggle buttons a [gap] apart in one [GlassGroup],
+ * fully round on the group's outside with the size's small inner corners
+ * between buttons.
+ *
+ * - **Checked**, a button's inner corners round off fully (a pill), and its
+ *   tint and content change to the checked pair, on the split button's
+ *   checked spring.
+ * - **Press** a button and it presses like every glass piece ([PressShape]):
+ *   it squishes into one even rounded rect and scales up a little, taking
+ *   the room from its neighbors, so the group's width never changes.
  *
  * Selection works like M3: each button is a toggle, and the caller decides
  * whether it's single-select (pass [Role.RadioButton] and check exactly one)
@@ -131,50 +105,33 @@ object GlassButtonGroupDefaults {
  * `fillMaxWidth`), they share it equally.
  *
  * @param checked one entry per button.
- * @param expandedRatio how far a pressed button grows, as a fraction of its
- * width, squeezing its neighbors to make room.
- * @param compressionLimit the most a pressed button can take from each
- * neighbor.
- * @param colors container colors tint the glass (at
- * [GlassButtonGroupDefaults.TintAlpha] / [GlassButtonGroupDefaults.CheckedTintAlpha]);
- * content colors go to the content on top.
- * @param mergeRadius how far apart neighboring buttons blob together. 0 keeps
- * the seams crisp.
- * @param pressMergeRadius how far a pressed button reaches to blob with its
- * neighbors. It follows the press spring, so bridges grow toward the
- * neighbors on press, then thin out and snap on release.
- * @param item the content of the button at `index`, usually an icon and a label.
+ * @param item the content of the button at `index`, usually a label, maybe
+ * with an icon.
  */
 @Composable
 fun GlassScope.GlassButtonGroup(
     checked: List<Boolean>,
     onCheckedChange: (index: Int, checked: Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    type: GlassButtonGroupType = GlassButtonGroupType.Standard,
+    size: GlassSplitButtonSize = GlassSplitButtonSize.Medium,
     role: Role = Role.Checkbox,
-    expandedRatio: Float =
-        if (type == GlassButtonGroupType.Standard) GlassButtonGroupDefaults.ExpandedRatio else 0f,
-    compressionLimit: Dp = GlassButtonGroupDefaults.CompressionLimit,
-    colors: ToggleButtonColors = ToggleButtonDefaults.colors(),
+    colors: GlassButtonGroupColors = GlassButtonGroupDefaults.primaryColors(),
     appearance: GlassAppearance = GlassButtonGroupDefaults.Appearance,
-    mergeRadius: Dp = 0.dp,
-    pressMergeRadius: Dp =
-        if (type == GlassButtonGroupType.Standard) GlassButtonGroupDefaults.PressMergeRadius else 0.dp,
-    contentPadding: PaddingValues = GlassButtonGroupDefaults.ContentPadding,
+    gap: Dp = GlassButtonGroupDefaults.Gap,
+    tintAlpha: Float = GlassButtonGroupDefaults.TintAlpha,
+    checkedStiffness: Float = Spring.StiffnessMediumLow,
+    contentPadding: PaddingValues = GlassButtonGroupDefaults.contentPadding(size),
     item: @Composable RowScope.(index: Int) -> Unit,
 ) {
     val count = checked.size
-    val spatialSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
-    val group = remember { GlassGroup(mergeRadius) }
-    SideEffect { group.mergeRadius = mergeRadius }
+    // The growth on the slow spring, the corners on the fast one, so the
+    // shape leads and it reads as a squish.
+    val spatialSpec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
+    val group = remember { GlassGroup(mergeRadius = 0.dp) }
 
-    // 0 = at rest, 1 = fully expanded. Read only during measure, so a press
+    // 0 = at rest, 1 = fully pressed. Read only during measure, so a press
     // re-lays out the row without recomposing it.
-    val expansions = remember(count) { List(count) { Animatable(0f) } }
-    val spacing = when (type) {
-        GlassButtonGroupType.Standard -> GlassButtonGroupDefaults.StandardSpacing
-        GlassButtonGroupType.Connected -> GlassButtonGroupDefaults.ConnectedSpacing
-    }
+    val presses = remember(count) { List(count) { Animatable(0f) } }
 
     Layout(
         modifier = modifier,
@@ -185,13 +142,14 @@ fun GlassScope.GlassButtonGroup(
                     count = count,
                     checked = checked[index],
                     onCheckedChange = { onCheckedChange(index, it) },
-                    type = type,
+                    size = size,
                     role = role,
                     colors = colors,
+                    tintAlpha = tintAlpha,
+                    checkedStiffness = checkedStiffness,
                     appearance = appearance,
                     group = group,
-                    expansion = expansions[index],
-                    pressMergeRadius = pressMergeRadius,
+                    press = presses[index],
                     spatialSpec = spatialSpec,
                     contentPadding = contentPadding,
                     content = { item(index) },
@@ -199,9 +157,9 @@ fun GlassScope.GlassButtonGroup(
             }
         },
     ) { measurables, constraints ->
-        val spacingPx = spacing.roundToPx()
+        val spacingPx = gap.roundToPx()
         val totalSpacing = spacingPx * (count - 1).coerceAtLeast(0)
-        val height = GlassButtonGroupDefaults.Height.roundToPx()
+        val height = size.height.roundToPx()
         val intrinsic = IntArray(count) { measurables[it].maxIntrinsicWidth(height) }
 
         // A fixed group width wider than the content is shared equally.
@@ -212,25 +170,25 @@ fun GlassScope.GlassButtonGroup(
             intrinsic
         }
 
-        // Each expanding button takes its growth from its neighbors, at most
-        // compressionLimit from each, so the group's width never changes.
+        // Each pressed button grows by PressShape's scale of its width and
+        // takes that from its neighbors (split between two), so the group's
+        // width never changes. Undershoot below 0 is ignored.
         val widths = base.copyOf()
-        val limit = compressionLimit.toPx()
         if (count > 1) {
             for (i in 0 until count) {
-                val t = expansions[i].value
+                val t = presses[i].value.coerceAtLeast(0f)
                 if (t == 0f) continue
                 val prev = i - 1
                 val next = i + 1
                 when (i) {
                     0, count - 1 -> {
                         val neighbor = if (i == 0) next else prev
-                        val growth = (t * min(expandedRatio * base[i], limit)).roundToInt()
+                        val growth = (t * PressShape.growth(base[i].toFloat())).roundToInt()
                         widths[neighbor] -= growth
                         widths[i] += growth
                     }
                     else -> {
-                        val growth = (t * min(expandedRatio * base[i] / 2f, limit)).roundToInt()
+                        val growth = (t * PressShape.growth(base[i].toFloat()) / 2f).roundToInt()
                         widths[prev] -= growth
                         widths[next] -= growth
                         widths[i] += growth * 2
@@ -239,16 +197,22 @@ fun GlassScope.GlassButtonGroup(
             }
         }
 
+        // Taller by the same factor, about the row's center line. Neighbors
+        // only get narrower, never shorter.
+        val tops = IntArray(count)
         val placeables = measurables.mapIndexed { i, measurable ->
             val w = widths[i].coerceAtLeast(0)
-            measurable.measure(constraints.copy(minWidth = w, maxWidth = w, minHeight = height, maxHeight = height))
+            val h = height * PressShape.scale(presses[i].value)
+            tops[i] = ((height - h) / 2f).roundToInt()
+            val bottom = ((height + h) / 2f).roundToInt()
+            measurable.measure(Constraints.fixed(w, bottom - tops[i]))
         }
         val width = (placeables.sumOf { it.width } + totalSpacing)
             .coerceIn(constraints.minWidth, constraints.maxWidth)
         layout(width, height) {
             var x = 0
-            for (placeable in placeables) {
-                placeable.placeRelative(x, 0)
+            placeables.forEachIndexed { i, placeable ->
+                placeable.placeRelative(x, tops[i])
                 x += placeable.width + spacingPx
             }
         }
@@ -261,84 +225,61 @@ private fun GlassScope.GlassGroupButton(
     count: Int,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
-    type: GlassButtonGroupType,
+    size: GlassSplitButtonSize,
     role: Role,
-    colors: ToggleButtonColors,
+    colors: GlassButtonGroupColors,
+    tintAlpha: Float,
+    checkedStiffness: Float,
     appearance: GlassAppearance,
     group: GlassGroup,
-    expansion: Animatable<Float, *>,
-    pressMergeRadius: Dp,
+    press: Animatable<Float, *>,
     spatialSpec: AnimationSpec<Float>,
     contentPadding: PaddingValues,
     content: @Composable RowScope.() -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
+    PressSpring(interactionSource, press, spatialSpec)
+    val squish by animateFloatAsState(
+        targetValue = if (pressed) 1f else 0f,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+    )
 
-    LaunchedEffect(interactionSource, expansion) {
-        interactionSource.interactions
-            .scan(emptySet<PressInteraction.Press>()) { presses, interaction ->
-                when (interaction) {
-                    is PressInteraction.Press -> presses + interaction
-                    is PressInteraction.Release -> presses - interaction.press
-                    is PressInteraction.Cancel -> presses - interaction.press
-                    else -> presses
-                }
-            }
-            .map { it.isNotEmpty() }
-            .distinctUntilChanged()
-            .collectLatest { isPressed ->
-                if (isPressed) {
-                    // Launched in the effect's scope, not this collector's,
-                    // so a release doesn't cancel it: the release below waits
-                    // on its progress, then takes over the Animatable.
-                    launch { expansion.animateTo(1f, spatialSpec) }
-                } else {
-                    // Like M3: let a quick tap get most of the way out before
-                    // springing back, so even a short press shows the bump.
-                    snapshotFlow { expansion.value }.first { it > 0.75f }
-                    expansion.animateTo(0f, spatialSpec)
-                }
-            }
+    // 0 = unchecked, 1 = checked, on the split button's checked spring.
+    val checkedProgress = remember { Animatable(if (checked) 1f else 0f) }
+    LaunchedEffect(checked) {
+        checkedProgress.animateTo(if (checked) 1f else 0f, GlassSplitButtonDefaults.checkedSpec(checkedStiffness))
     }
+    val c = checkedProgress.value
+    val cc = c.coerceIn(0f, 1f)
 
-    val full = GlassButtonGroupDefaults.Height / 2
-    val target = targetCorners(type, index, count, pressed, checked, full)
-    val dpSpec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
-    // The spring can overshoot below 0; the shader clamps each radius.
-    val topStart by animateDpAsState(target.topStart, dpSpec)
-    val topEnd by animateDpAsState(target.topEnd, dpSpec)
-    val bottomEnd by animateDpAsState(target.bottomEnd, dpSpec)
-    val bottomStart by animateDpAsState(target.bottomStart, dpSpec)
-    val corners = GlassCorners(topStart, topEnd, bottomEnd, bottomStart)
-
-    val effectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Color>()
-    val tint by animateColorAsState(
-        targetValue = if (checked) {
-            colors.checkedContainerColor.copy(alpha = GlassButtonGroupDefaults.CheckedTintAlpha)
-        } else {
-            colors.containerColor.copy(alpha = GlassButtonGroupDefaults.TintAlpha)
-        },
-        animationSpec = effectsSpec,
+    // Fully round on the group's outside; the inner corners round off while
+    // checked. Unclamped, so the bounce carries them a little past round and
+    // back (the shader clamps radii to a stadium).
+    val full = size.height / 2
+    val inner = lerp(size.innerCorner, full, c)
+    val leading = index == 0
+    val trailing = index == count - 1
+    val restCorners = GlassCorners(
+        topStart = if (leading) full else inner,
+        topEnd = if (trailing) full else inner,
+        bottomEnd = if (trailing) full else inner,
+        bottomStart = if (leading) full else inner,
     )
-    val contentColor by animateColorAsState(
-        targetValue = if (checked) colors.checkedContentColor else colors.contentColor,
-        animationSpec = effectsSpec,
-    )
+    val corners = restCorners.lerpTo(GlassCorners(PressShape.corner(size.height)), squish)
+    val tint = lerp(colors.containerColor, colors.checkedContainerColor, cc).withTint(tintAlpha)
+    val contentColor = lerp(colors.contentColor, colors.checkedContentColor, cc)
 
     Box(
         modifier = Modifier
-            .height(GlassButtonGroupDefaults.Height)
             .glass(
                 corners = corners,
                 tint = tint,
                 group = group,
                 appearance = appearance,
-                // Rides the same spring as the widening, undershoot clamped.
-                mergeRadius = pressMergeRadius * expansion.value.coerceAtLeast(0f),
             )
             // No ripple: the glass's own press response (shape morph,
-            // widening, blobbing) is the indication.
+            // growth) is the indication.
             .toggleable(
                 value = checked,
                 interactionSource = interactionSource,
@@ -355,53 +296,17 @@ private fun GlassScope.GlassGroupButton(
             modifier = Modifier
                 .wrapContentWidth(unbounded = true)
                 .padding(contentPadding),
-            horizontalArrangement = Arrangement.Center,
+            horizontalArrangement = Arrangement.spacedBy(size.iconLabelSpacing, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // No Surface sits under the content (the glass draws separately),
-            // so provide the content color and button text style ourselves.
+            // so provide the content color and text style ourselves.
             CompositionLocalProvider(
                 LocalContentColor provides contentColor,
-                LocalTextStyle provides MaterialTheme.typography.labelLarge,
+                LocalTextStyle provides GlassSplitButtonDefaults.labelStyle(size),
             ) {
                 content()
             }
         }
-    }
-}
-
-/**
- * M3's shape for each state. Pressed wins over checked. [full] is half the
- * height, the stadium radius.
- */
-private fun targetCorners(
-    type: GlassButtonGroupType,
-    index: Int,
-    count: Int,
-    pressed: Boolean,
-    checked: Boolean,
-    full: Dp,
-): GlassCorners = when (type) {
-    GlassButtonGroupType.Standard -> GlassCorners(
-        when {
-            pressed -> GlassButtonGroupDefaults.PressedCorner
-            checked -> GlassButtonGroupDefaults.CheckedCorner
-            else -> full
-        }
-    )
-    GlassButtonGroupType.Connected -> {
-        val inner = when {
-            pressed -> GlassButtonGroupDefaults.PressedInnerCorner
-            checked -> full
-            else -> GlassButtonGroupDefaults.InnerCorner
-        }
-        val leading = index == 0
-        val trailing = index == count - 1
-        GlassCorners(
-            topStart = if (leading) full else inner,
-            topEnd = if (trailing) full else inner,
-            bottomEnd = if (trailing) full else inner,
-            bottomStart = if (leading) full else inner,
-        )
     }
 }

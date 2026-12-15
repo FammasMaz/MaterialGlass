@@ -29,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -36,10 +37,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import dev.supergooey.liquidklass.components.GlassButtonGroup
 import dev.supergooey.liquidklass.components.GlassFabMenu
 import dev.supergooey.liquidklass.components.GlassFabMenuItem
 import dev.supergooey.liquidklass.components.GlassFabSize
@@ -49,6 +52,7 @@ import dev.supergooey.liquidklass.components.GlassMediaControls
 import dev.supergooey.liquidklass.components.GlassMediaControlsDefaults
 import dev.supergooey.liquidklass.components.GlassSplitButton
 import dev.supergooey.liquidklass.components.GlassSplitButtonDefaults
+import dev.supergooey.liquidklass.components.GlassSplitButtonSize
 import dev.supergooey.liquidklass.glass.GlassScope
 import dev.supergooey.liquidklass.ui.theme.LiquidKlassTheme
 import kotlin.math.roundToInt
@@ -74,6 +78,8 @@ private data class Tweaks(
     val splitGap: Float = GlassSplitButtonDefaults.Gap.value,
 )
 
+
+private val GroupLabels = listOf("Day", "Week", "Month")
 
 /** The tweaks sheet is hidden for now; flip this to bring it back. */
 private const val ShowTweaks = false
@@ -138,6 +144,20 @@ fun ToolbarVsMediaScene() {
                     ) {
                         Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null)
                         Text("Send")
+                    }
+
+                    // Under it, the button group in the split button's
+                    // look, single-select.
+                    var selected by remember { mutableIntStateOf(0) }
+                    GlassButtonGroup(
+                        checked = GroupLabels.indices.map { it == selected },
+                        onCheckedChange = { index, _ -> selected = index },
+                        role = Role.RadioButton,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = statusBarHeight + TopGap + GlassSplitButtonSize.Medium.height + ControlsSpacing),
+                    ) { index ->
+                        Text(GroupLabels[index])
                     }
 
                     // The resting group, FAB over media controls over
