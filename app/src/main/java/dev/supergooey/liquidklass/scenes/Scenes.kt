@@ -15,7 +15,7 @@ enum class Scene(
     ),
     PodcastLibrary(
         title = "Podcast Library",
-        description = "A full-bleed grid of podcast tiles scrolling under a fixed glass layer: a back button and search / overflow split button in the header, and the FAB menu, whose Change palette item cycles the theme. The overflow button toggles dark mode.",
+        description = "A full-bleed grid of podcast art under a fixed glass layer. Tap a tile to open Now Playing: the art flies out to fill the screen, the top bar's split button folds into an overflow button, and the player's controls grow in once it lands. The FAB menu's Change palette cycles the theme; overflow toggles dark mode.",
         content = { PodcastLibraryScene() },
     ),
     FloatingToolbar(

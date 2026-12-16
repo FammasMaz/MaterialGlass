@@ -178,6 +178,9 @@ object GlassSplitButtonDefaults {
     fun leadingContentPadding(size: GlassSplitButtonSize) =
         PaddingValues(start = size.leadingStartPadding, end = size.leadingEndPadding)
 
+    /** How far the leading side reaches to blob into the trailing one, fully collapsed. See [GlassSplitButton]'s `collapse`. */
+    val CollapseMergeRadius = 12.dp
+
     /** M3's trailing padding around its icon. */
     fun trailingContentPadding(size: GlassSplitButtonSize) = PaddingValues(horizontal = size.trailingPadding)
 
@@ -356,6 +359,13 @@ internal class GlassSplitButtonState {
  *
  * Its size is the two sides' at rest; presses trade width between them, so
  * the total stays put.
+ *
+ * [collapse] folds it into its trailing side alone, as a [GlassIconButton]
+ * of [GlassIconButtonWidth.Wide]: the leading side shrinks into the seam and
+ * blobs into the trailing side as it goes, the gap closes, and the trailing
+ * side rounds off and settles at the icon button's width. The trailing end
+ * edge stays put. 0 is the split button, 1 the icon button; the trailing
+ * content is the caller's to resize.
  */
 @Composable
 fun GlassScope.GlassSplitButton(
@@ -376,6 +386,7 @@ fun GlassScope.GlassSplitButton(
     trailingContentDescription: String? = "More options",
     trailingStateDescription: (checked: Boolean) -> String = { if (it) "Expanded" else "Collapsed" },
     trailingContent: @Composable RowScope.(progress: () -> Float) -> Unit = GlassSplitButtonDefaults.chevron(size),
+    collapse: () -> Float = { 0f },
     leadingContent: @Composable RowScope.() -> Unit,
 ) {
     val group = remember { GlassGroup(mergeRadius = 0.dp) }
@@ -402,7 +413,9 @@ fun GlassScope.GlassSplitButton(
     val trailingContent = lerp(colors.trailingContentColor, colors.checkedTrailingContentColor, cc)
     // Unclamped: the bounce carries the corners a little past round and
     // back. The shader clamps radii to a stadium.
-    val trailingInner = lerp(size.innerCorner, full, c)
+    val k = collapse().coerceIn(0f, 1f)
+    val trailingInner = lerp(lerp(size.innerCorner, full, c), full, k)
+    val collapsedWidthPx = with(LocalDensity.current) { size.iconButtonWidth(GlassIconButtonWidth.Wide).toPx() }
 
     Layout(
         modifier = modifier,
@@ -416,11 +429,21 @@ fun GlassScope.GlassSplitButton(
                 tint = colors.leadingContainerColor.withTint(tintAlpha),
                 contentColor = colors.leadingContentColor,
                 border = border,
-                mergeRadius = seamMerge(0),
+                // Reaches for the trailing side as it shrinks away, so it
+                // blobs into it instead of just vanishing beside it.
+                mergeRadius = maxOf(seamMerge(0), GlassSplitButtonDefaults.CollapseMergeRadius * k),
                 group = group,
                 appearance = appearance,
                 onClick = onLeadingClick,
-                contentModifier = Modifier.padding(leadingContentPadding),
+                enabled = k < 0.5f,
+                glassScale = 1f - k,
+                contentModifier = Modifier
+                    .graphicsLayer {
+                        alpha = (1f - k * 2f).coerceIn(0f, 1f)
+                        scaleX = 1f - k
+                        scaleY = 1f - k
+                    }
+                    .padding(leadingContentPadding),
                 horizontalArrangement = Arrangement.spacedBy(size.iconLabelSpacing),
                 content = leadingContent,
             )
@@ -437,6 +460,8 @@ fun GlassScope.GlassSplitButton(
                 group = group,
                 appearance = appearance,
                 onClick = { onCheckedChange(!checked) },
+                collapsedWidth = collapsedWidthPx,
+                collapse = k,
                 contentModifier = Modifier
                     .padding(trailingContentPadding)
                     .semantics {
@@ -458,14 +483,18 @@ fun GlassScope.GlassSplitButton(
         val trailingRest = trailing.width - trade.sizes[1]
         state.restWidths[0] = leadingRest
         state.restWidths[1] = trailingRest
-        val restWidth = leadingRest + gapPx + trailingRest
+        // Collapsing, the leading side's slot and the gap close up; the
+        // leading side slides out past the start with its slot's end.
+        val leadingSlot = leading.width * (1f - k)
+        val gapSlot = gapPx * (1f - k)
+        val restWidth = leadingRest * (1f - k) + gapSlot + trailingRest
         val height = size.height.toPx()
         val centerY = height / 2f
         layout(restWidth.roundToInt(), height.roundToInt()) {
             // About the row's center line. The leading start edge and the
             // trailing end edge stay put; presses move the seam.
-            leading.placeRelative(0, round(centerY - leading.height / 2f).toInt())
-            val trailingX = leading.width + gapPx + trade.gaps[0]
+            leading.placeRelative(round(leadingSlot - leading.width).toInt(), round(centerY - leading.height / 2f).toInt())
+            val trailingX = leadingSlot + gapSlot + trade.gaps[0]
             trailing.placeRelative(round(trailingX).toInt(), round(centerY - trailing.height / 2f).toInt())
         }
     }
@@ -496,6 +525,10 @@ private fun GlassScope.SplitSide(
     onClick: () -> Unit,
     contentModifier: Modifier,
     horizontalArrangement: Arrangement.Horizontal,
+    enabled: Boolean = true,
+    glassScale: Float = 1f,
+    collapsedWidth: Float = Float.NaN,
+    collapse: Float = 0f,
     content: @Composable RowScope.() -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -519,6 +552,7 @@ private fun GlassScope.SplitSide(
                 corners = corners,
                 tint = tint,
                 group = group,
+                scale = glassScale,
                 appearance = appearance,
                 mergeRadius = mergeRadius,
             )
@@ -542,6 +576,7 @@ private fun GlassScope.SplitSide(
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
+                enabled = enabled,
                 role = Role.Button,
                 onClick = onClick,
             ),
@@ -554,7 +589,8 @@ private fun GlassScope.SplitSide(
                 modifier = Modifier
                     .layout { measurable, _ ->
                         val placeable = measurable.measure(Constraints())
-                        val natural = placeable.width.toFloat().coerceAtLeast(1f)
+                        var natural = placeable.width.toFloat().coerceAtLeast(1f)
+                        if (!collapsedWidth.isNaN()) natural += (collapsedWidth - natural) * collapse
                         val w = (natural + widthDelta()).coerceAtLeast(0f)
                         val h = size.height.toPx() * PressShape.scale(press.value)
                         layout(w.roundToInt(), h.roundToInt()) {

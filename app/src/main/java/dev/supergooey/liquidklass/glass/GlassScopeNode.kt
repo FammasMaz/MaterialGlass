@@ -8,6 +8,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -112,7 +113,11 @@ internal class GlassScopeNode(
             with(renderer) { draw(batch, batchAppearance, scopeBounds) }
             for (member in batch.members) {
                 val content = member.node.contentLayer ?: continue
-                translate(member.topLeft.x, member.topLeft.y) { drawLayer(content) }
+                // The content shrinks and fades with any [glassShrink] above it.
+                content.alpha = member.shrink.coerceIn(0f, 1f)
+                translate(member.topLeft.x, member.topLeft.y) {
+                    scale(member.shrink, pivot = Offset.Zero) { drawLayer(content) }
+                }
             }
         }
 
@@ -146,7 +151,10 @@ internal class GlassScopeNode(
 
 private class GlassMember(
     val node: GlassElementNode,
+    /** Where the content draws, after any [glassShrink]. */
     val topLeft: Offset,
+    /** How much [glassShrink]s above the element scale its content. */
+    val shrink: Float,
     val bounds: GlassBounds,
 )
 
@@ -161,14 +169,20 @@ private fun GlassElementNode.memberIn(root: LayoutCoordinates, density: Density)
     val topLeft = root.localPositionOf(coords, Offset.Zero)
     val width = coords.size.width.toFloat()
     val height = coords.size.height.toFloat()
+    val center = topLeft + Offset(width / 2f, height / 2f)
+    val shrink = glassShrink(root, center)
+    // Shrunk all the way away: skip the shader pass entirely.
+    if (shrink.scale <= 0f) return null
+    val glassScale = scale * shrink.scale
     val radii = corners.resolve(currentValueOf(LocalLayoutDirection)) { with(density) { it.toPx() } }
     return GlassMember(
         node = this,
-        topLeft = topLeft,
+        topLeft = shrink.apply(topLeft),
+        shrink = shrink.scale,
         bounds = GlassBounds(
-            center = topLeft + Offset(width / 2f, height / 2f),
-            halfSize = Size(width / 2f * scale, height / 2f * scale),
-            cornerRadii = radii * scale,
+            center = shrink.apply(center),
+            halfSize = Size(width / 2f * glassScale, height / 2f * glassScale),
+            cornerRadii = radii * glassScale,
             tint = tint,
             mergeRadius = with(density) { mergeRadius.toPx() },
         ),

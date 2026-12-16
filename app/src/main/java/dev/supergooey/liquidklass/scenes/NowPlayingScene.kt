@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.blur.BlurRadiusSpec
 import androidx.compose.ui.graphics.blur.BlurStop
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -77,6 +78,7 @@ import dev.supergooey.liquidklass.components.GlassSplitButtonDefaults
 import dev.supergooey.liquidklass.components.GlassSplitButtonSize
 import dev.supergooey.liquidklass.glass.GlassAppearance
 import dev.supergooey.liquidklass.glass.GlassScope
+import dev.supergooey.liquidklass.glass.glassShrink
 import kotlinx.coroutines.delay
 
 internal data class Episode(
@@ -107,11 +109,11 @@ internal val ZoroEpisode =
 private val CurrentEpisode = DragoniteEpisode
 
 /**
- * The theme's seed: M3 green, fixed for now rather than taken from the art
- * (which also flashed the default blue for a few seconds while it worked the
- * color out).
+ * The theme's seed: the palette menu's blue, picked on the phone. Fixed
+ * rather than taken from the art, which also flashed the default blue for a
+ * few seconds while it worked the color out.
  */
-internal val PodcastSeedColor = Color(0xFF4CAF50)
+internal val PodcastSeedColor = Color(0xFF3F6FD8)
 
 internal fun minutes(m: Int, s: Int) = (m * 60L + s) * 1000L
 
@@ -145,7 +147,7 @@ private val ThumbTrackGap = 6.dp
  *
  * The art fills the screen, sharp at the top and blurring progressively into
  * the text and controls, so every glass piece has color to refract. The theme
- * is a fixed green ([PodcastSeedColor]), and the overflow button toggles it between
+ * is a fixed blue ([PodcastSeedColor]), and the overflow button toggles it between
  * light and dark. Starts in light mode.
  */
 @Composable
@@ -201,51 +203,79 @@ private fun rememberPlayback(episode: Episode): Playback {
     return playback
 }
 
-/**
- * The art filling the screen behind everything ([Backdrop]), sharp at the
- * top and blurring progressively into the episode, progress, media controls
- * and speed group.
- */
+/** The standalone scene: its own glass scope, with the art always full screen. */
 @Composable
 private fun NowPlaying(
     episode: Episode,
     dark: Boolean,
     onDarkChange: (Boolean) -> Unit,
 ) {
+    GlassScope(modifier = Modifier.fillMaxSize()) {
+        NowPlayingLayer(episode = episode, dark = dark, onDarkChange = onDarkChange) { artHeight ->
+            Backdrop(episode.art, episode.artAlignment, artHeight)
+        }
+    }
+}
+
+/**
+ * Now Playing's content over [backdrop], sharp at the top and blurring
+ * progressively into the episode, progress, media controls and speed group.
+ * [backdrop] gets the height of the sharp part, where the text starts.
+ *
+ * Without [showTopBar], the host draws its own back and overflow buttons in
+ * their place, e.g. a top bar that stays put through a transition.
+ *
+ * For a transition in from elsewhere, [glassScale] shrinks every glass piece
+ * away about its own center ([glassShrink]), and [contentAlpha] fades the
+ * text and progress. Both are read while drawing.
+ */
+@Composable
+internal fun GlassScope.NowPlayingLayer(
+    episode: Episode,
+    dark: Boolean,
+    onDarkChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    showTopBar: Boolean = true,
+    glassScale: () -> Float = { 1f },
+    contentAlpha: () -> Float = { 1f },
+    backdrop: @Composable (artHeight: Dp) -> Unit,
+) {
     val playback = rememberPlayback(episode)
     val density = LocalDensity.current
     // Where the text starts: the blur and wash ramp up into it.
     var artHeight by remember { mutableStateOf(0.dp) }
 
-    GlassScope(modifier = Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize()) {
-            Backdrop(episode.art, episode.artAlignment, artHeight)
+    Box(modifier.fillMaxSize()) {
+        backdrop(artHeight)
 
-            Column(Modifier.fillMaxSize()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .onSizeChanged { artHeight = with(density) { it.height.toDp() } },
-                ) {
-                    NowPlayingTopBar(dark, onDarkChange)
-                }
+        Column(Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .onSizeChanged { artHeight = with(density) { it.height.toDp() } },
+            ) {
+                if (showTopBar) NowPlayingTopBar(dark, onDarkChange, glassScale)
+            }
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .windowInsetsPadding(WindowInsets.navigationBars)
-                        .padding(start = ScreenMargin, end = ScreenMargin, bottom = 32.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .padding(start = ScreenMargin, end = ScreenMargin, bottom = 32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                // Glass ignores ancestor alpha, so the fade only reaches the
+                // text and progress; the glass shrinks on its own.
+                Column(Modifier.graphicsLayer { alpha = contentAlpha() }) {
                     EpisodeHeader(episode)
                     Spacer(Modifier.height(16.dp))
                     PlaybackProgress(playback)
-                    Spacer(Modifier.height(20.dp))
-                    NowPlayingControls(playback)
-                    Spacer(Modifier.height(24.dp))
-                    SpeedGroup(playback)
                 }
+                Spacer(Modifier.height(20.dp))
+                NowPlayingControls(playback, Modifier.glassShrink(scale = glassScale))
+                Spacer(Modifier.height(24.dp))
+                SpeedGroup(playback, Modifier.glassShrink(scale = glassScale))
             }
         }
     }
@@ -259,6 +289,7 @@ private fun NowPlaying(
 private fun GlassScope.NowPlayingTopBar(
     dark: Boolean,
     onDarkChange: (Boolean) -> Unit,
+    glassScale: () -> Float,
     modifier: Modifier = Modifier,
 ) {
     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
@@ -277,6 +308,7 @@ private fun GlassScope.NowPlayingTopBar(
             size = size,
             width = GlassIconButtonWidth.Wide,
             appearance = appearance,
+            modifier = Modifier.glassShrink(scale = glassScale),
         ) {
             Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
         }
@@ -285,6 +317,7 @@ private fun GlassScope.NowPlayingTopBar(
             size = size,
             width = GlassIconButtonWidth.Wide,
             appearance = appearance,
+            modifier = Modifier.glassShrink(scale = glassScale),
         ) {
             Icon(
                 Icons.Rounded.MoreVert,
@@ -346,7 +379,7 @@ private val MaxBlur = 32.dp
 private const val WashAlpha = 0.4f
 
 /**
- * The art filling the screen with Compose's progressive blur (Android 13+):
+ * The art filling [modifier]'s bounds with Compose's progressive blur (Android 13+):
  * sharp down to a little above [artHeight], where the text starts, then
  * blurring to [MaxBlur] by a little below it, and washed toward the surface
  * as it blurs. One image, so the sharp art runs into its own blur with no
@@ -354,26 +387,35 @@ private const val WashAlpha = 0.4f
  *
  * [MaxBlur] is half the old 64dp blur: soft enough for text, with enough
  * shape left for the glass controls to bend.
+ *
+ * [settle] scales the blur and wash, from none at 0 to full at 1, for art
+ * that's still on its way in. Read while drawing.
  */
 @Composable
-private fun Backdrop(@DrawableRes art: Int, alignment: Alignment, artHeight: Dp) {
+internal fun Backdrop(
+    @DrawableRes art: Int,
+    alignment: Alignment,
+    artHeight: Dp,
+    modifier: Modifier = Modifier.fillMaxSize(),
+    settle: () -> Float = { 1f },
+) {
     val surface = MaterialTheme.colorScheme.surface
     Image(
         painter = painterResource(art),
         contentDescription = null,
         contentScale = ContentScale.Crop,
         alignment = alignment,
-        modifier = Modifier
-            .fillMaxSize()
+        modifier = modifier
             .blur {
+                val k = settle().coerceIn(0f, 1f)
                 val seam = (artHeight / size.height).coerceIn(0.2f, 0.9f)
                 blurRadiusSpec = BlurRadiusSpec.verticalGradient(
                     listOf(
                         BlurStop(0f, 0.dp),
                         BlurStop(seam - 0.15f, 0.dp),
-                        BlurStop(seam, MaxBlur * 0.6f),
-                        BlurStop(seam + 0.1f, MaxBlur),
-                        BlurStop(1f, MaxBlur),
+                        BlurStop(seam, MaxBlur * 0.6f * k),
+                        BlurStop(seam + 0.1f, MaxBlur * k),
+                        BlurStop(1f, MaxBlur * k),
                     ),
                 )
             }
@@ -387,7 +429,7 @@ private fun Backdrop(@DrawableRes art: Int, alignment: Alignment, artHeight: Dp)
                 )
                 onDrawWithContent {
                     drawContent()
-                    drawRect(wash)
+                    drawRect(wash, alpha = settle().coerceIn(0f, 1f))
                 }
             },
     )
