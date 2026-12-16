@@ -49,7 +49,7 @@ fun ImageGrid(modifier: Modifier = Modifier) {
     }
 }
 
-private val SampleImageUrls = listOf(
+internal val SampleImageUrls = listOf(
     "https://i.pinimg.com/1200x/9a/64/ab/9a64ab424a35edb29f1d3900d0f9099f.jpg",
     "https://i.pinimg.com/1200x/1e/eb/76/1eeb76231956c8cd5e5ed50ab5bfdaa4.jpg",
     "https://i.pinimg.com/1200x/62/d1/57/62d15763cd96004fe6d1739ca14ee546.jpg",

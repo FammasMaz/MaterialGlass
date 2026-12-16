@@ -28,14 +28,12 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.MutableState
@@ -93,7 +91,7 @@ internal data class Episode(
 )
 
 // Art for this prototype only (scenery, plus Pokémon and One Piece fan art).
-// Shows and episodes are made up; swap CurrentEpisode to try the others.
+// Shows and episodes are made up.
 internal val SceneryEpisode = Episode(
     "Countryside", "Rolling Hills", 12, "Dec 14", minutes(32, 40), R.drawable.scenery,
     artAlignment = Alignment.BottomCenter,
@@ -105,8 +103,6 @@ internal val DragoniteEpisode =
     )
 internal val ZoroEpisode =
     Episode("Three Sword Style", "Lost on the Way to Wano", 108, "Dec 13", minutes(58, 21), R.drawable.zoro)
-
-private val CurrentEpisode = DragoniteEpisode
 
 /**
  * The theme's seed: the palette menu's blue, picked on the phone. Fixed
@@ -137,31 +133,6 @@ private fun GlassAppearance.nowPlaying() = copy(blurRadius = GlassBlur)
 /** M3 Expressive slider's handle: a 4dp bar with a 6dp gap on each side. */
 private val ThumbSize = DpSize(4.dp, 44.dp)
 private val ThumbTrackGap = 6.dp
-
-/**
- * A podcast's Now Playing screen, with glass only on the controls that float
- * over the artwork: back and overflow icon buttons at the top, the media
- * controls, and a speed group under them. The art, text and
- * progress stay solid; the progress is M3 Expressive's stock wavy indicator
- * as a slider track.
- *
- * The art fills the screen, sharp at the top and blurring progressively into
- * the text and controls, so every glass piece has color to refract. The theme
- * is a fixed blue ([PodcastSeedColor]), and the overflow button toggles it between
- * light and dark. Starts in light mode.
- */
-@Composable
-fun NowPlayingScene() {
-    val episode = CurrentEpisode
-    var dark by remember { mutableStateOf(false) }
-    SystemBarIcons(dark = dark)
-
-    dev.supergooey.liquidklass.ui.theme.LiquidKlassTheme(darkTheme = dark, seedColor = PodcastSeedColor) {
-        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
-            NowPlaying(episode = episode, dark = dark, onDarkChange = { dark = it })
-        }
-    }
-}
 
 /**
  * Where the episode is, simulated: no audio plays. Position is per episode;
@@ -201,20 +172,6 @@ private fun rememberPlayback(episode: Episode): Playback {
         }
     }
     return playback
-}
-
-/** The standalone scene: its own glass scope, with the art always full screen. */
-@Composable
-private fun NowPlaying(
-    episode: Episode,
-    dark: Boolean,
-    onDarkChange: (Boolean) -> Unit,
-) {
-    GlassScope(modifier = Modifier.fillMaxSize()) {
-        NowPlayingLayer(episode = episode, dark = dark, onDarkChange = onDarkChange) { artHeight ->
-            Backdrop(episode.art, episode.artAlignment, artHeight)
-        }
-    }
 }
 
 /**

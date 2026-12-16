@@ -510,7 +510,7 @@ internal fun Color.withTint(tintAlpha: Float) = copy(alpha = alpha * tintAlpha)
  * changing) carries the glass along.
  */
 @Composable
-private fun GlassScope.SplitSide(
+internal fun GlassScope.SplitSide(
     press: Animatable<Float, *>,
     shove: Animatable<Float, *>,
     widthDelta: () -> Float,

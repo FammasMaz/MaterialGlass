@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.supergooey.liquidklass.ui.theme.LiquidKlassTheme
@@ -43,18 +44,26 @@ fun LandingScreen(onSceneClick: (Scene) -> Unit) {
             item {
                 Column(modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
                     Text(text = "LiquidKlass", style = MaterialTheme.typography.headlineMedium)
-                    Text(
-                        text = "Prototype scenes",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
             }
-            items(Scene.entries) { scene ->
-                SceneRow(scene = scene, onClick = { onSceneClick(scene) })
+            Scene.entries.groupBy { it.section }.forEach { (section, scenes) ->
+                item(key = section) { SectionHeader(section.title) }
+                items(scenes, key = { it }) { scene ->
+                    SceneRow(scene = scene, onClick = { onSceneClick(scene) })
+                }
             }
         }
     }
+}
+
+@Composable
+private fun SectionHeader(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 4.dp, top = 12.dp),
+    )
 }
 
 @Composable
@@ -70,6 +79,8 @@ private fun SceneRow(scene: Scene, onClick: () -> Unit) {
                     text = scene.description,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             Icon(
