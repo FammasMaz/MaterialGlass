@@ -84,7 +84,7 @@ fun GlassScope.GlassIconButton(
     containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
     contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
     tintAlpha: Float = GlassSplitButtonDefaults.TintAlpha,
-    appearance: GlassAppearance = GlassSplitButtonDefaults.Appearance,
+    appearance: GlassAppearance = GlassSplitButtonDefaults.appearance(size),
     content: @Composable () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }

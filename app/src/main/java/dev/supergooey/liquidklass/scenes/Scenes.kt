@@ -10,8 +10,13 @@ enum class Scene(
 ) {
     NowPlaying(
         title = "Now Playing",
-        description = "A podcast player over its artwork: a glass back button, share / overflow split button, media controls and speed group, with M3's wavy progress. The overflow side switches episode, color and dark mode.",
+        description = "A podcast player over its progressively blurred artwork: glass back and overflow buttons, media controls and speed group, with M3's wavy progress. The overflow button toggles dark mode.",
         content = { NowPlayingScene() },
+    ),
+    PodcastLibrary(
+        title = "Podcast Library",
+        description = "A full-bleed grid of podcast tiles scrolling under a fixed glass layer: a back button and search / overflow split button in the header, and the FAB menu, whose Change palette item cycles the theme. The overflow button toggles dark mode.",
+        content = { PodcastLibraryScene() },
     ),
     FloatingToolbar(
         title = "Floating Toolbar",

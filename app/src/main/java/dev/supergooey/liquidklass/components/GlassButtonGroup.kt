@@ -66,6 +66,9 @@ object GlassButtonGroupDefaults {
     /** The split button's glass, tuned for these heights. */
     val Appearance: GlassAppearance = GlassSplitButtonDefaults.Appearance
 
+    /** The split button's glass for [size]. */
+    fun appearance(size: GlassSplitButtonSize): GlassAppearance = GlassSplitButtonDefaults.appearance(size)
+
     /** The split button's leading padding, on both sides of each label. */
     fun contentPadding(size: GlassSplitButtonSize) = PaddingValues(horizontal = size.leadingStartPadding)
 
@@ -116,7 +119,7 @@ fun GlassScope.GlassButtonGroup(
     size: GlassSplitButtonSize = GlassSplitButtonSize.Medium,
     role: Role = Role.Checkbox,
     colors: GlassButtonGroupColors = GlassButtonGroupDefaults.primaryColors(),
-    appearance: GlassAppearance = GlassButtonGroupDefaults.Appearance,
+    appearance: GlassAppearance = GlassButtonGroupDefaults.appearance(size),
     gap: Dp = GlassButtonGroupDefaults.Gap,
     tintAlpha: Float = GlassButtonGroupDefaults.TintAlpha,
     checkedStiffness: Float = Spring.StiffnessMediumLow,

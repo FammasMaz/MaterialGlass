@@ -2,11 +2,8 @@ package dev.supergooey.liquidklass.scenes
 
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.annotation.DrawableRes
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Spring
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -24,101 +21,116 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableIntState
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.blur.BlurRadiusSpec
+import androidx.compose.ui.graphics.blur.BlurStop
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import com.materialkolor.ktx.themeColor
 import dev.supergooey.liquidklass.R
 import dev.supergooey.liquidklass.components.GlassButtonGroup
+import dev.supergooey.liquidklass.components.GlassButtonGroupDefaults
 import dev.supergooey.liquidklass.components.GlassIconButton
 import dev.supergooey.liquidklass.components.GlassIconButtonWidth
 import dev.supergooey.liquidklass.components.GlassMediaControls
-import dev.supergooey.liquidklass.components.GlassSplitButton
+import dev.supergooey.liquidklass.components.GlassMediaControlsDefaults
 import dev.supergooey.liquidklass.components.GlassSplitButtonDefaults
 import dev.supergooey.liquidklass.components.GlassSplitButtonSize
+import dev.supergooey.liquidklass.glass.GlassAppearance
 import dev.supergooey.liquidklass.glass.GlassScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 
-private data class Episode(
+internal data class Episode(
     val show: String,
     val title: String,
     val number: Int,
     val date: String,
     val durationMs: Long,
     @DrawableRes val art: Int,
+    /** Which part of the art the full-screen crop keeps, to keep its subject in the sharp top. */
+    val artAlignment: Alignment = Alignment.Center,
 )
 
-// Photos from Lorem Picsum (Unsplash license). Shows and episodes are made up.
-private val Episodes = listOf(
-    Episode("Small Hours", "The Lantern Economy", 48, "Dec 12", minutes(52, 14), R.drawable.album_lanterns),
-    Episode("Low Water", "What the Tide Leaves Behind", 112, "Dec 10", minutes(38, 2), R.drawable.album_tide),
-    Episode("Field Notes", "Above the Treeline", 17, "Dec 9", minutes(64, 40), R.drawable.album_peaks),
-    Episode("Side B", "Why Vinyl Came Back", 203, "Dec 6", minutes(47, 31), R.drawable.album_turntable),
-    Episode("Updraft", "How Balloons Find the Wind", 31, "Dec 3", minutes(29, 55), R.drawable.album_balloon),
-    Episode("Slow Travel", "Seven Days of Hanami", 9, "Nov 28", minutes(71, 8), R.drawable.album_blossom),
+// Art for this prototype only (scenery, plus Pokémon and One Piece fan art).
+// Shows and episodes are made up; swap CurrentEpisode to try the others.
+internal val SceneryEpisode = Episode(
+    "Countryside", "Rolling Hills", 12, "Dec 14", minutes(32, 40), R.drawable.scenery,
+    artAlignment = Alignment.BottomCenter,
 )
+internal val DragoniteEpisode =
+    Episode(
+        "Tall Grass", "Dragonite Delivers the Mail", 149, "Dec 14", minutes(47, 9), R.drawable.dragonite,
+        artAlignment = Alignment.BottomCenter,
+    )
+internal val ZoroEpisode =
+    Episode("Three Sword Style", "Lost on the Way to Wano", 108, "Dec 13", minutes(58, 21), R.drawable.zoro)
 
-private fun minutes(m: Int, s: Int) = (m * 60L + s) * 1000L
+private val CurrentEpisode = DragoniteEpisode
+
+/**
+ * The theme's seed: M3 green, fixed for now rather than taken from the art
+ * (which also flashed the default blue for a few seconds while it worked the
+ * color out).
+ */
+internal val PodcastSeedColor = Color(0xFF4CAF50)
+
+internal fun minutes(m: Int, s: Int) = (m * 60L + s) * 1000L
 
 private const val SkipMs = 10_000L
 private const val TickMs = 250L
 
 /** Playback speeds, for the speed group under the controls. */
-private val Speeds = listOf(1f to "1×", 1.2f to "1.2×", 1.5f to "1.5×", 2f to "2×")
+private val Speeds = listOf(1f to "1×", 1.5f to "1.5×", 2f to "2×")
 
 private val ScreenMargin = 24.dp
+
+/**
+ * How much the glass blurs what it refracts, on every piece in the Now
+ * Playing prototypes. Half the components' 2dp: the photo reads crisper
+ * through the controls.
+ */
+private val GlassBlur = 1.dp
+
+private fun GlassAppearance.nowPlaying() = copy(blurRadius = GlassBlur)
 
 /** M3 Expressive slider's handle: a 4dp bar with a 6dp gap on each side. */
 private val ThumbSize = DpSize(4.dp, 44.dp)
@@ -126,153 +138,97 @@ private val ThumbTrackGap = 6.dp
 
 /**
  * A podcast's Now Playing screen, with glass only on the controls that float
- * over the artwork: a back button and a share / overflow split button at the
- * top, the media controls, and a speed group under them. The art, text and
- * progress stay solid;
- * the progress is M3 Expressive's stock wavy indicator as a slider track.
+ * over the artwork: back and overflow icon buttons at the top, the media
+ * controls, and a speed group under them. The art, text and
+ * progress stay solid; the progress is M3 Expressive's stock wavy indicator
+ * as a slider track.
  *
- * The art sits edge to edge at the top and fades into a blurred copy of
- * itself that fills the screen, so every glass piece has color to refract.
- * The split button's overflow side opens a sheet to switch episode, seed and dark mode;
- * "Artwork" seeds the theme from the episode's art, as a media app would.
+ * The art fills the screen, sharp at the top and blurring progressively into
+ * the text and controls, so every glass piece has color to refract. The theme
+ * is a fixed green ([PodcastSeedColor]), and the overflow button toggles it between
+ * light and dark. Starts in light mode.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NowPlayingScene() {
-    var episodeIndex by remember { mutableIntStateOf(0) }
-    val episode = Episodes[episodeIndex]
-    var dark by remember { mutableStateOf(true) }
-    var useArtwork by remember { mutableStateOf(true) }
-    var seed by remember { mutableStateOf<Color?>(Seeds[1]) }
-    var showThemeSheet by remember { mutableStateOf(false) }
-
-    val artColor = rememberArtworkColor(episode.art)
+    val episode = CurrentEpisode
+    var dark by remember { mutableStateOf(false) }
     SystemBarIcons(dark = dark)
 
-    dev.supergooey.liquidklass.ui.theme.LiquidKlassTheme(
-        darkTheme = dark,
-        seedColor = if (useArtwork) artColor else seed,
-    ) {
+    dev.supergooey.liquidklass.ui.theme.LiquidKlassTheme(darkTheme = dark, seedColor = PodcastSeedColor) {
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
-            NowPlaying(
-                episode = episode,
-                themeSheetOpen = showThemeSheet,
-                onThemeSheetOpenChange = { showThemeSheet = it },
-            )
-
-            if (showThemeSheet) {
-                ModalBottomSheet(
-                    onDismissRequest = { showThemeSheet = false },
-                    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-                ) {
-                    ThemeSheet(
-                        episodeIndex = episodeIndex,
-                        onEpisodeChange = { episodeIndex = it },
-                        useArtwork = useArtwork,
-                        seed = seed,
-                        onArtworkSelect = { useArtwork = true },
-                        onSeedChange = {
-                            useArtwork = false
-                            seed = it
-                        },
-                        dark = dark,
-                        onDarkChange = { dark = it },
-                    )
-                }
-            }
+            NowPlaying(episode = episode, dark = dark, onDarkChange = { dark = it })
         }
     }
 }
 
+/**
+ * Where the episode is, simulated: no audio plays. Position is per episode;
+ * playing and speed carry over when the episode changes.
+ */
+@Stable
+private class Playback(
+    val durationMs: Long,
+    playing: MutableState<Boolean>,
+    speedIndex: MutableIntState,
+) {
+    var playing by playing
+    var speedIndex by speedIndex
+    val speed: Float get() = Speeds[speedIndex].first
+    var positionMs by mutableFloatStateOf(durationMs * 0.28f)
+    val sliderInteraction = MutableInteractionSource()
+
+    fun seekTo(ms: Float) {
+        positionMs = ms.coerceIn(0f, durationMs.toFloat())
+    }
+
+    fun replay() = seekTo(positionMs - SkipMs)
+
+    fun forward() = seekTo(positionMs + SkipMs)
+}
+
+@Composable
+private fun rememberPlayback(episode: Episode): Playback {
+    val playing = remember { mutableStateOf(true) }
+    val speedIndex = remember { mutableIntStateOf(0) }
+    val playback = remember(episode) { Playback(episode.durationMs, playing, speedIndex) }
+    val scrubbing by playback.sliderInteraction.collectIsDraggedAsState()
+    LaunchedEffect(playback, playback.playing, scrubbing, playback.speed) {
+        while (playback.playing && !scrubbing) {
+            delay(TickMs)
+            playback.seekTo(playback.positionMs + TickMs * playback.speed)
+        }
+    }
+    return playback
+}
+
+/**
+ * The art filling the screen behind everything ([Backdrop]), sharp at the
+ * top and blurring progressively into the episode, progress, media controls
+ * and speed group.
+ */
 @Composable
 private fun NowPlaying(
     episode: Episode,
-    themeSheetOpen: Boolean,
-    onThemeSheetOpenChange: (Boolean) -> Unit,
+    dark: Boolean,
+    onDarkChange: (Boolean) -> Unit,
 ) {
-    var playing by remember { mutableStateOf(true) }
-    // Where the episode is, simulated: no audio plays.
-    var positionMs by remember(episode) { mutableFloatStateOf(episode.durationMs * 0.28f) }
-    var speedIndex by remember { mutableIntStateOf(0) }
-    val speed = Speeds[speedIndex].first
-    val sliderInteraction = remember { MutableInteractionSource() }
-    val scrubbing by sliderInteraction.collectIsDraggedAsState()
-    val pressingSlider by sliderInteraction.collectIsPressedAsState()
-
-    LaunchedEffect(playing, scrubbing, episode, speed) {
-        while (playing && !scrubbing) {
-            delay(TickMs)
-            positionMs = (positionMs + TickMs * speed).coerceAtMost(episode.durationMs.toFloat())
-        }
-    }
-
-    val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    val playback = rememberPlayback(episode)
+    val density = LocalDensity.current
+    // Where the text starts: the blur and wash ramp up into it.
+    var artHeight by remember { mutableStateOf(0.dp) }
 
     GlassScope(modifier = Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize()) {
-            Crossfade(targetState = episode.art, label = "art") { art ->
-                Backdrop(art)
-            }
+            Backdrop(episode.art, episode.artAlignment, artHeight)
 
             Column(Modifier.fillMaxSize()) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f),
+                        .weight(1f)
+                        .onSizeChanged { artHeight = with(density) { it.height.toDp() } },
                 ) {
-                    Crossfade(targetState = episode.art, label = "cover") { art ->
-                        Cover(art)
-                    }
-                    // Back on its own at the start; share and overflow in one
-                    // split button at the end. The overflow side toggles the
-                    // options sheet (episode, color, dark mode) and stays
-                    // checked (round) while it's open. Both sides are icons,
-                    // so the share side takes the overflow side's padding and
-                    // icon box, and the two come out the same width. Both Medium, so they line up; the
-                    // back button wide, so it holds its own next to the split.
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .windowInsetsPadding(WindowInsets.statusBars)
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        GlassIconButton(
-                            onClick = { backDispatcher?.onBackPressed() },
-                            size = GlassSplitButtonSize.Medium,
-                            width = GlassIconButtonWidth.Wide,
-                        ) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
-                        }
-                        GlassSplitButton(
-                            onLeadingClick = {},
-                            checked = themeSheetOpen,
-                            onCheckedChange = onThemeSheetOpenChange,
-                            size = GlassSplitButtonSize.Medium,
-                            leadingContentPadding = GlassSplitButtonDefaults.trailingContentPadding(GlassSplitButtonSize.Medium),
-                            trailingContentDescription = "More options",
-                            trailingStateDescription = { if (it) "Open" else "Closed" },
-                            trailingContent = {
-                                Icon(
-                                    Icons.Rounded.MoreVert,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(GlassSplitButtonSize.Medium.trailingIconSize),
-                                )
-                            },
-                        ) {
-                            Box(
-                                Modifier.size(GlassSplitButtonSize.Medium.trailingIconSize),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    Icons.Rounded.Share,
-                                    contentDescription = "Share",
-                                    modifier = Modifier.size(GlassSplitButtonSize.Medium.leadingIconSize),
-                                )
-                            }
-                        }
-                    }
+                    NowPlayingTopBar(dark, onDarkChange)
                 }
 
                 Column(
@@ -284,76 +240,155 @@ private fun NowPlaying(
                 ) {
                     EpisodeHeader(episode)
                     Spacer(Modifier.height(16.dp))
-                    WavySeekBar(
-                        fraction = positionMs / episode.durationMs,
-                        onFractionChange = { positionMs = it * episode.durationMs },
-                        wavy = playing && !scrubbing && !pressingSlider,
-                        interactionSource = sliderInteraction,
-                    )
-                    TimeRow(positionMs = positionMs.toLong(), durationMs = episode.durationMs)
+                    PlaybackProgress(playback)
                     Spacer(Modifier.height(20.dp))
-                    GlassMediaControls(
-                        playing = playing,
-                        onPlayingChange = { playing = it },
-                        onReplay = { positionMs = (positionMs - SkipMs).coerceAtLeast(0f) },
-                        onForward = {
-                            positionMs = (positionMs + SkipMs).coerceAtMost(episode.durationMs.toFloat())
-                        },
-                    )
+                    NowPlayingControls(playback)
                     Spacer(Modifier.height(24.dp))
-                    GlassButtonGroup(
-                        checked = Speeds.indices.map { it == speedIndex },
-                        onCheckedChange = { index, _ -> speedIndex = index },
-                        size = GlassSplitButtonSize.Small,
-                        role = Role.RadioButton,
-                    ) { index ->
-                        Text(Speeds[index].second, textAlign = TextAlign.Center)
-                    }
+                    SpeedGroup(playback)
                 }
             }
         }
     }
 }
 
-/** The art blurred to fill the screen, dimmed toward the surface so text reads on it. */
+/**
+ * Two glass icon buttons, Small and wide: back at the start, overflow at the
+ * end. For now the overflow just toggles dark mode.
+ */
 @Composable
-private fun Backdrop(@DrawableRes art: Int) {
-    Box(Modifier.fillMaxSize()) {
-        Image(
-            painter = painterResource(art),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-                .blur(64.dp, BlurredEdgeTreatment.Rectangle),
-        )
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.55f)),
-        )
+private fun GlassScope.NowPlayingTopBar(
+    dark: Boolean,
+    onDarkChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    val size = GlassSplitButtonSize.Small
+    val appearance = GlassSplitButtonDefaults.appearance(size).nowPlaying()
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.statusBars)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        GlassIconButton(
+            onClick = { backDispatcher?.onBackPressed() },
+            size = size,
+            width = GlassIconButtonWidth.Wide,
+            appearance = appearance,
+        ) {
+            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+        }
+        GlassIconButton(
+            onClick = { onDarkChange(!dark) },
+            size = size,
+            width = GlassIconButtonWidth.Wide,
+            appearance = appearance,
+        ) {
+            Icon(
+                Icons.Rounded.MoreVert,
+                contentDescription = if (dark) "Switch to light theme" else "Switch to dark theme",
+            )
+        }
     }
 }
 
-/** The art edge to edge, its bottom third fading into the [Backdrop]. */
+/** The wavy seek bar and the times under it. */
 @Composable
-private fun Cover(@DrawableRes art: Int) {
+private fun PlaybackProgress(playback: Playback, modifier: Modifier = Modifier) {
+    val scrubbing by playback.sliderInteraction.collectIsDraggedAsState()
+    val pressing by playback.sliderInteraction.collectIsPressedAsState()
+    Column(modifier) {
+        WavySeekBar(
+            fraction = playback.positionMs / playback.durationMs,
+            onFractionChange = { playback.seekTo(it * playback.durationMs) },
+            wavy = playback.playing && !scrubbing && !pressing,
+            interactionSource = playback.sliderInteraction,
+        )
+        TimeRow(positionMs = playback.positionMs.toLong(), durationMs = playback.durationMs)
+    }
+}
+
+@Composable
+private fun GlassScope.NowPlayingControls(playback: Playback, modifier: Modifier = Modifier) {
+    GlassMediaControls(
+        playing = playback.playing,
+        onPlayingChange = { playback.playing = it },
+        onReplay = playback::replay,
+        onForward = playback::forward,
+        // M3's Low, a step up from the default Very low: as a real player's
+        // main control, play / pause should answer quickly.
+        expansionStiffness = Spring.StiffnessLow,
+        appearance = GlassMediaControlsDefaults.Appearance.nowPlaying(),
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun GlassScope.SpeedGroup(playback: Playback, modifier: Modifier = Modifier) {
+    GlassButtonGroup(
+        checked = Speeds.indices.map { it == playback.speedIndex },
+        onCheckedChange = { index, _ -> playback.speedIndex = index },
+        size = GlassSplitButtonSize.Small,
+        role = Role.RadioButton,
+        appearance = GlassButtonGroupDefaults.appearance(GlassSplitButtonSize.Small).nowPlaying(),
+        modifier = modifier,
+    ) { index ->
+        Text(Speeds[index].second, textAlign = TextAlign.Center)
+    }
+}
+
+/** How soft the art gets behind the text and controls. */
+private val MaxBlur = 32.dp
+
+/** The surface wash over the blurred part, so text reads on it. */
+private const val WashAlpha = 0.4f
+
+/**
+ * The art filling the screen with Compose's progressive blur (Android 13+):
+ * sharp down to a little above [artHeight], where the text starts, then
+ * blurring to [MaxBlur] by a little below it, and washed toward the surface
+ * as it blurs. One image, so the sharp art runs into its own blur with no
+ * crossfade between two copies.
+ *
+ * [MaxBlur] is half the old 64dp blur: soft enough for text, with enough
+ * shape left for the glass controls to bend.
+ */
+@Composable
+private fun Backdrop(@DrawableRes art: Int, alignment: Alignment, artHeight: Dp) {
+    val surface = MaterialTheme.colorScheme.surface
     Image(
         painter = painterResource(art),
         contentDescription = null,
         contentScale = ContentScale.Crop,
+        alignment = alignment,
         modifier = Modifier
             .fillMaxSize()
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-            .drawWithContent {
-                drawContent()
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        0.6f to Color.Black,
-                        1f to Color.Transparent,
+            .blur {
+                val seam = (artHeight / size.height).coerceIn(0.2f, 0.9f)
+                blurRadiusSpec = BlurRadiusSpec.verticalGradient(
+                    listOf(
+                        BlurStop(0f, 0.dp),
+                        BlurStop(seam - 0.15f, 0.dp),
+                        BlurStop(seam, MaxBlur * 0.6f),
+                        BlurStop(seam + 0.1f, MaxBlur),
+                        BlurStop(1f, MaxBlur),
                     ),
-                    blendMode = BlendMode.DstIn,
                 )
+            }
+            .drawWithCache {
+                val seam = (artHeight.toPx() / size.height).coerceIn(0.2f, 0.9f)
+                val wash = Brush.verticalGradient(
+                    0f to surface.copy(alpha = 0f),
+                    (seam - 0.15f) to surface.copy(alpha = 0f),
+                    seam to surface.copy(alpha = WashAlpha),
+                    1f to surface.copy(alpha = WashAlpha),
+                )
+                onDrawWithContent {
+                    drawContent()
+                    drawRect(wash)
+                }
             },
     )
 }
@@ -405,8 +440,13 @@ private fun WavySeekBar(
         thumbColor = MaterialTheme.colorScheme.primary,
     )
     val halfGap = with(LocalDensity.current) { (ThumbSize.width / 2 + ThumbTrackGap).toPx() }
+    // Material 3 1.5's custom thumb and track need a SliderState. It follows
+    // playback; a drag reports through onValueChange and comes back as
+    // [fraction].
+    val state = remember { SliderState(value = fraction.coerceIn(0f, 1f)) }
+    SideEffect { state.value = fraction.coerceIn(0f, 1f) }
     Slider(
-        value = fraction.coerceIn(0f, 1f),
+        state = state,
         onValueChange = onFractionChange,
         interactionSource = interactionSource,
         colors = colors,
@@ -453,93 +493,4 @@ private fun formatTime(ms: Long): String {
     val m = (total % 3600) / 60
     val s = total % 60
     return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
-}
-
-/**
- * The art's theme color, from Material's quantizer and scorer (what Android
- * runs on wallpapers). Worked out off the main thread and cached per image;
- * until it's ready the previous color stays.
- */
-@Composable
-private fun rememberArtworkColor(@DrawableRes art: Int): Color {
-    val resources = LocalContext.current.resources
-    val cache = remember { mutableStateMapOf<Int, Color>() }
-    var last by remember { mutableStateOf(Color(0xFF4285F4)) }
-    val image: ImageBitmap = ImageBitmap.imageResource(resources, art)
-    LaunchedEffect(art) {
-        if (art !in cache) {
-            cache[art] = withContext(Dispatchers.Default) { image.themeColor(Color(0xFF4285F4)) }
-        }
-    }
-    cache[art]?.let { last = it }
-    return last
-}
-
-@Composable
-private fun ThemeSheet(
-    episodeIndex: Int,
-    onEpisodeChange: (Int) -> Unit,
-    useArtwork: Boolean,
-    seed: Color?,
-    onArtworkSelect: () -> Unit,
-    onSeedChange: (Color?) -> Unit,
-    dark: Boolean,
-    onDarkChange: (Boolean) -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = ScreenMargin, end = ScreenMargin, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Text("Episode", style = MaterialTheme.typography.titleMedium)
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Episodes.forEachIndexed { index, it ->
-                val selected = index == episodeIndex
-                val shape = RoundedCornerShape(16.dp)
-                Image(
-                    painter = painterResource(it.art),
-                    contentDescription = it.show,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(64.dp)
-                        .clip(shape)
-                        .selectable(selected, role = Role.RadioButton) { onEpisodeChange(index) }
-                        .then(
-                            if (selected) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, shape)
-                            else Modifier
-                        ),
-                )
-            }
-        }
-
-        Text("Color", style = MaterialTheme.typography.titleMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val shape = CircleShape
-            Image(
-                painter = painterResource(Episodes[episodeIndex].art),
-                contentDescription = "Artwork colors",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(shape)
-                    .selectable(useArtwork, role = Role.RadioButton, onClick = onArtworkSelect)
-                    .then(
-                        if (useArtwork) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, shape)
-                        else Modifier
-                    ),
-            )
-            SeedSelector(
-                // Nothing in the list matches while the artwork's selected.
-                seed = if (useArtwork) Color.Unspecified else seed,
-                dark = dark,
-                onSeedChange = onSeedChange,
-            )
-        }
-
-        SwitchRow(label = "Dark theme", checked = dark, onCheckedChange = onDarkChange)
-    }
 }

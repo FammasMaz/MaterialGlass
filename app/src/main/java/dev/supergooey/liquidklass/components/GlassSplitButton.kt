@@ -155,6 +155,18 @@ object GlassSplitButtonDefaults {
         blurRadius = 2.dp,
     )
 
+    /**
+     * [Appearance] with the bevel and extrusion cut down below Medium. At
+     * 12dp the bevel is nearly a third of a Small button and wider than its
+     * 6dp inner corners, so it creases into hard lines there. Medium and up
+     * keep [Appearance] as tuned.
+     */
+    fun appearance(size: GlassSplitButtonSize): GlassAppearance = when (size) {
+        GlassSplitButtonSize.ExtraSmall -> Appearance.copy(bevelWidth = 6.dp, extrusion = 2.5.dp)
+        GlassSplitButtonSize.Small -> Appearance.copy(bevelWidth = 8.dp, extrusion = 3.dp)
+        else -> Appearance
+    }
+
     /** Barely any overshoot either way. */
     fun checkedSpec(stiffness: Float = Spring.StiffnessMediumLow) = spring(
         dampingRatio = CheckedDamping,
@@ -354,7 +366,7 @@ fun GlassScope.GlassSplitButton(
     size: GlassSplitButtonSize = GlassSplitButtonSize.Medium,
     colors: GlassSplitButtonColors = GlassSplitButtonDefaults.primaryColors(),
     border: BorderStroke? = null,
-    appearance: GlassAppearance = GlassSplitButtonDefaults.Appearance,
+    appearance: GlassAppearance = GlassSplitButtonDefaults.appearance(size),
     gap: Dp = GlassSplitButtonDefaults.Gap,
     pressMergeRadius: Dp = GlassSplitButtonDefaults.PressMergeRadius,
     tintAlpha: Float = GlassSplitButtonDefaults.TintAlpha,

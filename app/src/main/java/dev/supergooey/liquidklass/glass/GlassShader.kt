@@ -145,6 +145,15 @@ internal val GlassShaderSource = """
             return half4(0.0);
         }
 
+        // Past the bevel (and the normal's sampling step) the surface is
+        // flat: no refraction, aberration or rim, so the background just
+        // shows through tinted. That's most of a big button, and it skips
+        // the four SDF passes sceneNormal takes. Same output as below.
+        if (d > bevelWidth + eps) {
+            half3 seen = background.eval(point).rgb;
+            return half4(mix(seen, half3(tint.rgb), tint.a), 1.0);
+        }
+
         float3 n = sceneNormal(point);
 
         float3 viewDir = float3(0.0, 0.0, 1.0);

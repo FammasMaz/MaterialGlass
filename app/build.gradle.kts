@@ -5,7 +5,12 @@ plugins {
 
 android {
     namespace = "dev.supergooey.liquidklass"
-    compileSdk = 37
+    // 37.1: Compose 1.13 (progressive blur) won't compile against less.
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "dev.supergooey.liquidklass"

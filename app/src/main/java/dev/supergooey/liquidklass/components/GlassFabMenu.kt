@@ -32,6 +32,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -269,6 +270,9 @@ internal class GlassFabMenuState {
     /** The FAB's size, for how far its press grows. Set by the menu. */
     var fabSize = GlassFabSize.Medium
 
+    /** Turns a squeezed gap into merge radius. Set by the menu. */
+    var pressMergeFactor by mutableFloatStateOf(GlassFabMenuDefaults.PressMergeFactor)
+
     /** The FAB's current side, from the FAB's size to the close button's. */
     fun fabLength(): Dp = lerp(fabSize.containerSize, GlassFabMenuDefaults.CloseButtonSize, checkedProgress.value.coerceIn(0f, 1f))
 
@@ -374,7 +378,7 @@ internal class GlassFabMenuState {
         val lead = growth / neighbors * (press - shove).coerceAtLeast(0f)
         // The widest gap it's squeezing bounds how far it needs to reach.
         val gap = if (piece <= 1) GlassFabMenuDefaults.CloseButtonGap else GlassFabMenuDefaults.ItemGap
-        return lead.coerceAtMost(gap) * GlassFabMenuDefaults.PressMergeFactor
+        return lead.coerceAtMost(gap) * pressMergeFactor
     }
 }
 
@@ -405,6 +409,11 @@ internal class GlassFabMenuItemSlot {
  * The menu's size is the fully expanded stack's, so place it with a
  * bottom-end alignment: the FAB stays put and the items grow upward. Items
  * are trailing-aligned and mirror in RTL.
+ *
+ * @param travelMergeRadius how far an item reaches to blob with its
+ * neighbors at the midpoint of its trip out or in.
+ * @param pressMergeFactor how readily a pressed piece blobs into the
+ * neighbors it squeezes: merge radius per dp of gap the press has eaten.
  */
 @Composable
 fun GlassScope.GlassFabMenu(
@@ -415,6 +424,7 @@ fun GlassScope.GlassFabMenu(
     fabSize: GlassFabSize = GlassFabSize.Medium,
     appearance: GlassAppearance = GlassFabMenuDefaults.Appearance,
     travelMergeRadius: Dp = GlassFabMenuDefaults.TravelMergeRadius,
+    pressMergeFactor: Float = GlassFabMenuDefaults.PressMergeFactor,
     tintAlpha: Float = GlassFabMenuDefaults.TintAlpha,
     staggerDelayMillis: Long = GlassFabMenuDefaults.StaggerDelayMillis,
     expansionStiffness: Float = Spring.StiffnessVeryLow,
@@ -423,7 +433,10 @@ fun GlassScope.GlassFabMenu(
 ) {
     val group = remember { GlassGroup(mergeRadius = 0.dp) }
     val state = remember { GlassFabMenuState() }
-    SideEffect { state.fabSize = fabSize }
+    SideEffect {
+        state.fabSize = fabSize
+        state.pressMergeFactor = pressMergeFactor
+    }
     val currentOnExpandedChange by rememberUpdatedState(onExpandedChange)
     val stableOnExpandedChange = remember { { value: Boolean -> currentOnExpandedChange(value) } }
 

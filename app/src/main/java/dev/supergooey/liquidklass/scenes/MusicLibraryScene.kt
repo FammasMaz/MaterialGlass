@@ -91,7 +91,7 @@ private val LibraryFilters = listOf("Albums", "Playlists", "Artists", "Stations"
  * Theme seeds the menu cycles through. Starts on a lavender purple, for the
  * pink-lilac menu in the reference shot.
  */
-private val ThemeSeeds = listOf(
+internal val ThemeSeeds = listOf(
     Color(0xFF8E4EC6), // Lavender
     Color(0xFF3F6FD8), // Blue
     Color(0xFF1F9E94), // Teal
