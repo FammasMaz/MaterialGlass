@@ -13,16 +13,19 @@ import com.materialkolor.DynamicMaterialExpressiveTheme
 import com.materialkolor.PaletteStyle
 
 /**
- * @param seedColor builds the color scheme from this color (Material's
- * TonalSpot palette, the same algorithm Android runs on the wallpaper).
- * Null uses the wallpaper's dynamic colors. With a seed, changing it or
+ * @param seedColor builds the color scheme from this color, in
+ * [paletteStyle]. Null uses the wallpaper's dynamic colors. With a seed, changing it or
  * [darkTheme] animates every color role to the new scheme.
+ * @param paletteStyle how the scheme is built from [seedColor]. TonalSpot,
+ * the default, is what Android runs on the wallpaper: calm, with secondary
+ * and tertiary close to primary. Expressive moves their hues further apart.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LiquidKlassTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     seedColor: Color? = null,
+    paletteStyle: PaletteStyle = PaletteStyle.TonalSpot,
     content: @Composable () -> Unit
 ) {
     if (seedColor != null) {
@@ -31,7 +34,7 @@ fun LiquidKlassTheme(
         DynamicMaterialExpressiveTheme(
             seedColor = seedColor,
             isDark = darkTheme,
-            style = PaletteStyle.TonalSpot,
+            style = paletteStyle,
             motionScheme = MotionScheme.expressive(),
             typography = Typography,
             animate = true,

@@ -105,29 +105,23 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-// The Now Playing art, then album photos from Lorem Picsum (Unsplash
-// license) standing in for show art. Each opens its show's latest episode.
-// Shows and episodes are made up.
+// The Now Playing art, then more fan art standing in for show art. Each
+// opens its show's latest episode. Shows and episodes are made up.
 private val Shows = listOf(
     DragoniteEpisode,
     ZoroEpisode,
-    SceneryEpisode,
-    Episode("Crate Diggers", "The Sound of Old Vinyl", 87, "Dec 12", minutes(41, 5), R.drawable.album_turntable),
-    Episode("Slow Spring", "Notes from Under the Blossoms", 23, "Dec 11", minutes(28, 44), R.drawable.album_blossom),
-    Episode("Summit Notes", "Above the Tree Line", 56, "Dec 10", minutes(52, 18), R.drawable.album_peaks),
-    Episode("Encore", "One More Song", 201, "Dec 10", minutes(64, 12), R.drawable.album_concert),
-    Episode("Garden Party", "Petunias, Explained", 34, "Dec 9", minutes(36, 50), R.drawable.album_petunia),
-    Episode("Flight Deck", "Chasing Contrails", 77, "Dec 8", minutes(45, 30), R.drawable.album_contrail),
-    Episode("Shifting Sands", "Dunes Don't Sit Still", 19, "Dec 7", minutes(39, 2), R.drawable.album_dunes),
-    Episode("Six Strings Daily", "Tuning by Ear", 312, "Dec 7", minutes(22, 15), R.drawable.album_guitar),
-    Episode("Coastal Radio", "Gulls at Dawn", 45, "Dec 6", minutes(31, 48), R.drawable.album_gull),
-    Episode("Out of Focus", "In Praise of Bokeh", 61, "Dec 5", minutes(27, 33), R.drawable.album_bokeh),
-    Episode("Hot Air", "Up, Up and Away", 13, "Dec 4", minutes(48, 20), R.drawable.album_balloon),
-    Episode("Small Wishes", "Blowing on Dandelions", 8, "Dec 3", minutes(18, 47), R.drawable.album_dandelion),
-    Episode("Golden Hour", "The Last Light", 99, "Dec 2", minutes(44, 11), R.drawable.album_golden),
-    Episode("Night Market", "Lanterns and Noodles", 72, "Dec 1", minutes(55, 36), R.drawable.album_lanterns),
-    Episode("Field Guide", "Reading Bare Branches", 40, "Nov 30", minutes(33, 9), R.drawable.album_branches),
-    Episode("Low Tide", "What the Water Leaves", 26, "Nov 29", minutes(38, 27), R.drawable.album_tide),
+    Episode("Shadow Ball", "Things That Go Bump", 66, "Dec 13", minutes(41, 5), R.drawable.gengar),
+    Episode("Whirl Islands", "Guardian of the Deep", 249, "Dec 12", minutes(52, 18), R.drawable.lugia),
+    Episode("Grand Line Gazette", "The Man Who Will Be King", 1, "Dec 12", minutes(64, 12), R.drawable.luffy),
+    Episode("Heart of the Cards", "Believe in Your Deck", 42, "Dec 11", minutes(48, 20), R.drawable.yugi),
+    Episode("Fire Fang", "Legendary, Basically", 59, "Dec 10", minutes(36, 50), R.drawable.arcanine),
+    Episode("All Blue", "Kicking It in the Galley", 33, "Dec 9", minutes(45, 30), R.drawable.sanji),
+    Episode("Weather Report", "Clima-Tact Forecasts", 30, "Dec 8", minutes(28, 44), R.drawable.nami),
+    Episode("Splash Zone", "Small Jaws, Big Bite", 158, "Dec 7", minutes(22, 15), R.drawable.totodile),
+    Episode("Cotton Candy Lover", "Doctor's Orders", 92, "Dec 6", minutes(31, 48), R.drawable.chopper),
+    Episode("Tall Tales", "8,000 Followers", 8, "Dec 5", minutes(39, 2), R.drawable.usopp),
+    Episode("That's Right!", "Pay Day, Every Day", 52, "Dec 4", minutes(27, 33), R.drawable.meowth),
+    Episode("Rage Mode", "From Magikarp to Menace", 130, "Dec 3", minutes(55, 36), R.drawable.gyrados),
 )
 
 /** New episodes: the carousel. */

@@ -7,9 +7,9 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -23,22 +23,35 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import dev.supergooey.liquidklass.R
 import dev.supergooey.liquidklass.components.GlassHorizontalFloatingToolbar
+import dev.supergooey.liquidklass.components.GlassToolbarItem
 import dev.supergooey.liquidklass.glass.GlassScope
 
-/** The sample toolbars' buttons. Home toggles the FAB, the rest do nothing. */
+private val SampleDestinations = listOf(
+    R.drawable.ic_home to "Home",
+    R.drawable.ic_person to "Profile",
+    R.drawable.ic_search to "Search",
+    R.drawable.ic_chat to "Chat",
+)
+
+/**
+ * The sample toolbars' buttons: tapping one, or dragging across them, moves
+ * the selection pill to it, Home starting selected. Tapping Home also calls
+ * [onHomeClick] (the samples toggle the FAB with it), even when it's already
+ * selected.
+ */
 @Composable
 internal fun SampleToolbarButtons(onHomeClick: () -> Unit) {
-    IconButton(onClick = onHomeClick) {
-        Icon(painter = painterResource(R.drawable.ic_home), contentDescription = "Home")
-    }
-    IconButton(onClick = {}) {
-        Icon(painter = painterResource(R.drawable.ic_person), contentDescription = "Profile")
-    }
-    IconButton(onClick = {}) {
-        Icon(painter = painterResource(R.drawable.ic_search), contentDescription = "Search")
-    }
-    IconButton(onClick = {}) {
-        Icon(painter = painterResource(R.drawable.ic_chat), contentDescription = "Chat")
+    var selected by remember { mutableIntStateOf(0) }
+    SampleDestinations.forEachIndexed { index, (icon, label) ->
+        GlassToolbarItem(
+            selected = index == selected,
+            onClick = {
+                selected = index
+                if (index == 0) onHomeClick()
+            },
+        ) {
+            Icon(painter = painterResource(icon), contentDescription = label)
+        }
     }
 }
 

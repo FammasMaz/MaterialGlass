@@ -3,16 +3,16 @@ package dev.supergooey.liquidklass.components
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.PointerInputScope
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.material3.ripple
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
@@ -29,8 +29,33 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -61,7 +86,36 @@ object GlassFloatingToolbarDefaults {
      */
     val ContainerHeight = 80.dp
     val PillHeight = FloatingToolbarDefaults.ContainerSize
-    val PillContentPadding = 8.dp
+    val PillContentPadding = 4.dp
+
+    /**
+     * A [GlassToolbarItem]'s height, and so its selection pill's: the pill's
+     * height less its content padding top and bottom, so the selection sits
+     * concentric in it, close to the glass's edge.
+     */
+    val ItemHeight = 56.dp
+
+    /**
+     * The selected item is wider, so its pill is roomy, and the rest are
+     * narrower, drawing their icons closer together. With one selected the
+     * row's width is the same whichever it is.
+     */
+    val ItemWidth = 48.dp
+    val SelectedItemWidth = 72.dp
+
+    /**
+     * Items widening and narrowing as the selection moves. All on the same
+     * spring, so one grows exactly as much as another shrinks.
+     */
+    val ItemWidthSpec: AnimationSpec<Dp> = spring(dampingRatio = 0.8f, stiffness = 380f)
+
+    /**
+     * The selection pill's slide. The edge leading the way is on the stiffer
+     * spring and the trailing edge catches up on the softer one, so the pill
+     * stretches toward where it's going and settles back, like iOS's.
+     */
+    val SelectionLeadingSpec: AnimationSpec<Float> = spring(dampingRatio = 0.7f, stiffness = 700f)
+    val SelectionTrailingSpec: AnimationSpec<Float> = spring(dampingRatio = 0.8f, stiffness = 300f)
 
     /** Pill to FAB. */
     val FabGap = 8.dp
@@ -138,15 +192,16 @@ object GlassFloatingToolbarDefaults {
  * shifts over as the FAB comes and goes. Without it the pill never moves,
  * the way the play button stays put while the side buttons fly.
  *
- * Pressing either piece squishes it and scales it up uniformly, and the other
- * piece gets narrower and pushed on a softer spring, as in the media
- * controls and the FAB menu. The only merging is the FAB's travel bell. The
- * pill's own buttons keep their ripples for now.
+ * Pressing the FAB squishes it and scales it up uniformly, and the pill gets
+ * narrower and pushed on a softer spring, as in the media controls and the
+ * FAB menu. The pill itself doesn't react to presses: its buttons do, with
+ * [GlassToolbarItem]'s selection pill and ripples. The only merging is the
+ * FAB's travel bell.
  *
  * @param colors container colors become the glass tints (at [tintAlpha]),
  * content colors go on top. Pass M3's vibrant or standard toolbar colors to
  * match a material3 toolbar.
- * @param content the pill's buttons, usually [androidx.compose.material3.IconButton]s.
+ * @param content the pill's buttons, usually [GlassToolbarItem]s.
  */
 @Composable
 fun GlassScope.GlassHorizontalFloatingToolbar(
@@ -169,8 +224,6 @@ fun GlassScope.GlassHorizontalFloatingToolbar(
     val expansion = remember { Animatable(if (showFab) 1f else 0f) }
     val press = remember { Animatable(0f) }
     val shove = remember { Animatable(0f) }
-    val pillPress = remember { Animatable(0f) }
-    val pillShove = remember { Animatable(0f) }
 
     LaunchedEffect(showFab) {
         expansion.animateTo(
@@ -197,8 +250,6 @@ fun GlassScope.GlassHorizontalFloatingToolbar(
                 icon = fabIcon,
             )
             GlassToolbarPill(
-                press = pillPress,
-                shove = pillShove,
                 colors = colors,
                 tintAlpha = tintAlpha,
                 group = group,
@@ -211,47 +262,31 @@ fun GlassScope.GlassHorizontalFloatingToolbar(
         val d = GlassFloatingToolbarDefaults
         val e = expansion.value
         val p = press.value.coerceAtLeast(0f)
-        val pp = pillPress.value.coerceAtLeast(0f)
-        // Shoves aren't clamped: their dip below 0 on release is the
-        // neighbor bouncing back past its size.
+        // Not clamped: its dip below 0 on release is the pill bouncing back
+        // past its size.
         val s = shove.value
-        val ps = pillShove.value
         val height = maxOf(d.ContainerHeight, fabSize.containerSize).roundToPx()
         val pillHeight = d.PillHeight.roundToPx()
         val fabSize = fabSize.containerSize.toPx()
         val gap = d.FabGap.toPx()
         val pillWidth = pill.maxIntrinsicWidth(pillHeight)
-        // Both press as PressShape says, scaling up uniformly about their
-        // centers: the FAB a little (it's small), the pill more. The half
-        // that reaches toward the other piece is given up on its shove.
+        // The FAB presses as PressShape says, scaling up uniformly about its
+        // center. The pill has no press of its own: it just gives up the
+        // FAB's growth toward it as the shove catches up (until then the
+        // growth eats the gap), getting narrower, never shorter.
         val fabHalfGrowth = PressShape.growth(fabSize) / 2f
-        val pillHalfGrowth = PressShape.growth(pillWidth.toFloat()) / 2f
-        // A pill press grows it half outward (nothing to push there) and half
-        // toward the FAB. It also gives up a FAB press's growth as that
-        // shove catches up. Until a shove catches up, the growth eats the gap.
-        val pillLeft = -pp * pillHalfGrowth
-        val pillRight = pillWidth + pp * pillHalfGrowth - s * fabHalfGrowth
-        // Uniform scaling for its own press only: taller by the same factor
-        // its press widens it, about the row's center line. Shoved by a FAB
-        // press, it just gets narrower, never shorter.
-        val pillScale = PressShape.scale(pp)
-        val pillTop = (height - pillHeight * pillScale) / 2f
-        val pl = round(pillLeft).toInt()
-        val pt = round(pillTop).toInt()
+        val pillRight = pillWidth - s * fabHalfGrowth
+        val pt = (height - pillHeight) / 2
         val pillPlaceable = pill.measure(
-            Constraints.fixed(
-                (round(pillRight).toInt() - pl).coerceAtLeast(0),
-                (round(height - pillTop).toInt() - pt).coerceAtLeast(0),
-            ),
+            Constraints.fixed(round(pillRight).toInt().coerceAtLeast(0), pillHeight),
         )
 
         // The FAB's trailing edge slides from the pill's trailing edge
         // (tucked, e = 0) out to its resting spot (e = 1; past 1 flings it a
         // little further). Pressed, it scales up uniformly from its center.
-        // A pill press narrows it from the pill's side (never shorter).
         val restRight = pillWidth + e * (gap + fabSize)
         val fabRight = restRight + p * fabHalfGrowth
-        val fabLeft = restRight - fabSize - p * fabHalfGrowth + ps * pillHalfGrowth
+        val fabLeft = restRight - fabSize - p * fabHalfGrowth
         val fabHeight = fabSize + p * 2f * fabHalfGrowth
         val fabTop = (height - fabHeight) / 2f
         // Rounds edges, not sizes, so the edges a press doesn't move never
@@ -278,21 +313,14 @@ fun GlassScope.GlassHorizontalFloatingToolbar(
         layout(width, height) {
             fabPlaceable.placeRelative(l, t)
             // Last, so it's on top for touches while the FAB is tucked behind it.
-            pillPlaceable.placeRelative(pl, pt)
+            pillPlaceable.placeRelative(0, pt)
         }
     }
 }
 
-/**
- * The toolbar's pill. A press anywhere on it, its buttons included, squishes
- * it from a pill into [PressShape]'s rect for its height and scales it up
- * uniformly, like the media controls' play button. It only watches the touch
- * (it doesn't consume it), so the buttons still get their clicks.
- */
+/** The toolbar's pill: plain glass that doesn't react to presses. Its buttons do. */
 @Composable
 private fun GlassScope.GlassToolbarPill(
-    press: Animatable<Float, *>,
-    shove: Animatable<Float, *>,
     colors: FloatingToolbarColors,
     tintAlpha: Float,
     group: GlassGroup,
@@ -300,54 +328,79 @@ private fun GlassScope.GlassToolbarPill(
     content: @Composable RowScope.() -> Unit,
 ) {
     val d = GlassFloatingToolbarDefaults
-    val interactionSource = remember { MutableInteractionSource() }
-    // Through PressSpring, so even a quick tap squishes almost all the way.
-    val squish = remember { Animatable(0f) }
-    PressSpring(
-        interactionSource = interactionSource,
-        press = squish,
-        spatialSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-    )
-    // The growth, on the same springs as a FAB press: the pill on the slow
-    // spatial spring, the FAB giving way on the softer shove.
-    PressSpring(
-        interactionSource = interactionSource,
-        press = press,
-        spatialSpec = MaterialTheme.motionScheme.slowSpatialSpec(),
-        shove = shove,
-        shoveSpec = spring(d.ShoveDamping, d.ShoveStiffness),
-    )
-    // The spring can overshoot past the pressed corner; the shader clamps radii.
-    val pressedCorner = PressShape.corner(d.PillHeight)
-    val corner = lerp(d.PillHeight / 2, pressedCorner, squish.value)
-
+    val selection = remember { ToolbarSelection() }
+    val haptics = LocalHapticFeedback.current
+    LaunchedEffect(selection) {
+        // Wherever the selected item is, the pill goes: snapped there the
+        // first time, sliding after that.
+        snapshotFlow { selection.target }.filterNotNull().collect { target ->
+            if (!selection.shown) {
+                selection.left.snapTo(target.left)
+                selection.right.snapTo(target.right)
+                selection.shown = true
+                return@collect
+            }
+            val rightward = selection.rightward
+            launch {
+                selection.left.animateTo(
+                    target.left,
+                    if (rightward) d.SelectionTrailingSpec else d.SelectionLeadingSpec,
+                )
+            }
+            launch {
+                selection.right.animateTo(
+                    target.right,
+                    if (rightward) d.SelectionLeadingSpec else d.SelectionTrailingSpec,
+                )
+            }
+        }
+    }
     Box(
         modifier = Modifier
             .glass(
-                cornerRadius = corner,
+                cornerRadius = d.PillHeight / 2,
                 tint = colors.toolbarContainerColor.copy(alpha = tintAlpha),
                 group = group,
                 appearance = appearance,
             )
             // After .glass so it's recorded with the content the glass
-            // overlay draws (clipping the ripples to the morphing shape),
-            // not applied in place.
+            // overlay draws, keeping the buttons inside the pill when a FAB
+            // press narrows it.
             .graphicsLayer {
-                shape = RoundedCornerShape(lerp(d.PillHeight / 2, pressedCorner, squish.value.coerceIn(0f, 1f)))
+                shape = RoundedCornerShape(d.PillHeight / 2)
                 clip = true
-            }
-            .pointerInput(interactionSource) { watchPress(interactionSource) },
+            },
         contentAlignment = Alignment.Center,
     ) {
         // There's no Surface, so nothing else provides a content color.
-        CompositionLocalProvider(LocalContentColor provides colors.toolbarContentColor) {
+        CompositionLocalProvider(
+            LocalContentColor provides colors.toolbarContentColor,
+            LocalToolbarSelection provides selection,
+        ) {
             // Measured unbounded and centered: when a FAB press narrows the
             // pill, the buttons shift over a little instead of getting
             // squashed.
             Row(
                 modifier = Modifier
                     .wrapContentWidth(Alignment.CenterHorizontally, unbounded = true)
-                    .padding(horizontal = d.PillContentPadding),
+                    .padding(horizontal = d.PillContentPadding)
+                    .onPlaced { selection.rowCoordinates = it }
+                    // Same space as the items' bounds: after the padding.
+                    .pointerInput(selection) { sweepSelect(selection, haptics) }
+                    // The selection pill: solid, not glass, behind the items.
+                    .drawBehind {
+                        val target = selection.target
+                        if (!selection.shown || target == null) return@drawBehind
+                        val left = selection.left.value
+                        val width = selection.right.value - left
+                        if (width <= 0f) return@drawBehind
+                        drawRoundRect(
+                            color = selection.color,
+                            topLeft = Offset(left, target.top),
+                            size = Size(width, target.height),
+                            cornerRadius = CornerRadius(target.height / 2),
+                        )
+                    },
                 verticalAlignment = Alignment.CenterVertically,
                 content = content,
             )
@@ -356,24 +409,164 @@ private fun GlassScope.GlassToolbarPill(
 }
 
 /**
- * Emits a press into [interactionSource] for as long as any finger is down,
- * seen on the way in (Initial pass) and never consumed, so the children
- * underneath handle the touch as usual.
+ * Where the toolbar's selection pill is headed and where it is, in the
+ * pill's row's coordinates. The selected [GlassToolbarItem] reports its
+ * bounds and color; the pill slides there and draws it.
  */
-private suspend fun PointerInputScope.watchPress(interactionSource: MutableInteractionSource) {
+@Stable
+private class ToolbarSelection {
+    var rowCoordinates: LayoutCoordinates? = null
+    var target by mutableStateOf<Rect?>(null)
+    var color by mutableStateOf(Color.Transparent)
+    var shown by mutableStateOf(false)
+
+    /**
+     * Which way the pill is headed, set once when the selection changes:
+     * the target keeps moving as the items resize on the way, which would
+     * make comparing positions flip-flop.
+     */
+    var rightward = true
+    val left = Animatable(0f)
+    val right = Animatable(0f)
+
+    /** The items in the row, for sweeping across them. */
+    val items = mutableListOf<ToolbarItemEntry>()
+
+    /**
+     * The item under [x] in the row, or [current] off the ends: dragging
+     * past either end, or above or below the row, keeps the last one.
+     */
+    fun itemAt(x: Float, current: ToolbarItemEntry?): ToolbarItemEntry? =
+        items.firstOrNull { item -> item.bounds?.let { x >= it.left && x < it.right } == true } ?: current
+
+    /** [item]'s bounds in the row, or null before both are laid out. */
+    fun boundsOf(item: LayoutCoordinates): Rect? {
+        val row = rowCoordinates ?: return null
+        if (!row.isAttached || !item.isAttached) return null
+        return row.localBoundingBoxOf(item, clipBounds = false)
+    }
+}
+
+/** One [GlassToolbarItem], as the sweep sees it. */
+private class ToolbarItemEntry {
+    var bounds: Rect? = null
+    var onClick: () -> Unit = {}
+}
+
+/**
+ * Touch and drag across the toolbar's items, like the FAB menu's sweep:
+ * crossing into another item selects it (its onClick) with a haptic tick,
+ * and the pill slides along under the finger. It watches on the way in
+ * (Initial pass) without consuming, so a plain tap is still the item's own
+ * click; once the finger has crossed into another item it takes the rest
+ * of the gesture, which cancels the click where it started.
+ */
+private suspend fun PointerInputScope.sweepSelect(selection: ToolbarSelection, haptics: HapticFeedback) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-        val press = PressInteraction.Press(down.position)
-        interactionSource.tryEmit(press)
-        try {
-            do {
-                val event = awaitPointerEvent(PointerEventPass.Initial)
-            } while (event.changes.any { it.pressed })
-            interactionSource.tryEmit(PressInteraction.Release(press))
-        } catch (e: Throwable) {
-            interactionSource.tryEmit(PressInteraction.Cancel(press))
-            throw e
+        var current = selection.itemAt(down.position.x, null) ?: return@awaitEachGesture
+        var sweeping = false
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+            if (!change.pressed) {
+                if (sweeping) change.consume()
+                break
+            }
+            val hit = selection.itemAt(change.position.x, current)
+            if (hit != null && hit !== current) {
+                sweeping = true
+                current = hit
+                hit.onClick()
+                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            }
+            if (sweeping) change.consume()
         }
+    }
+}
+
+private val LocalToolbarSelection = staticCompositionLocalOf<ToolbarSelection?> { null }
+
+/**
+ * One of the toolbar pill's buttons, for [GlassHorizontalFloatingToolbar]'s
+ * content. The selected one sits on a solid pill (not glass) in
+ * [selectedContainerColor], and the pill slides over to whichever item is
+ * selected next, like iOS's tab bars. Icons are in [contentColor], turning
+ * [selectedContentColor] as the pill covers them. Touching down and dragging
+ * across the items selects each one the finger crosses into.
+ *
+ * @param content the icon, usually an [Icon] without its own tint.
+ */
+@Composable
+fun GlassToolbarItem(
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    selectedContainerColor: Color = MaterialTheme.colorScheme.primary,
+    selectedContentColor: Color = MaterialTheme.colorScheme.onPrimary,
+    contentColor: Color = LocalContentColor.current,
+    content: @Composable () -> Unit,
+) {
+    val d = GlassFloatingToolbarDefaults
+    val selection = LocalToolbarSelection.current
+    val width by animateDpAsState(if (selected) d.SelectedItemWidth else d.ItemWidth, d.ItemWidthSpec)
+    val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    var bounds by remember { mutableStateOf<Rect?>(null) }
+    val entry = remember { ToolbarItemEntry() }
+    val currentOnClick by rememberUpdatedState(onClick)
+    DisposableEffect(selection) {
+        entry.onClick = { currentOnClick() }
+        selection?.items?.add(entry)
+        onDispose { selection?.items?.remove(entry) }
+    }
+    val wasSelected = remember { booleanArrayOf(false) }
+    SideEffect {
+        if (selected && selection != null) {
+            selection.color = selectedContainerColor
+            // Laid out as it was before the selection: right for telling
+            // which way the pill has to go.
+            val current = coordinates[0]?.let { selection.boundsOf(it) }
+            if (!wasSelected[0] && current != null) {
+                selection.rightward = current.center.x > (selection.left.value + selection.right.value) / 2f
+            }
+            // Also here: a selection change alone lays nothing out again.
+            current?.let { selection.target = it }
+        }
+        wasSelected[0] = selected
+    }
+    // How much of this item the pill covers, 0 to 1.
+    val coverage = if (selection == null || !selection.shown) {
+        if (selected) 1f else 0f
+    } else {
+        bounds?.let { b ->
+            val overlap = minOf(b.right, selection.right.value) - maxOf(b.left, selection.left.value)
+            (overlap / b.width).coerceIn(0f, 1f)
+        } ?: 0f
+    }
+    Box(
+        modifier = modifier
+            .size(width, d.ItemHeight)
+            .onGloballyPositioned { item ->
+                coordinates[0] = item
+                val b = selection?.boundsOf(item) ?: return@onGloballyPositioned
+                bounds = b
+                entry.bounds = b
+                if (selected) selection.target = b
+            }
+            .clip(CircleShape)
+            .selectable(
+                selected = selected,
+                onClick = onClick,
+                role = Role.Tab,
+                interactionSource = null,
+                indication = ripple(),
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        CompositionLocalProvider(
+            LocalContentColor provides lerp(contentColor, selectedContentColor, coverage),
+            content = content,
+        )
     }
 }
 

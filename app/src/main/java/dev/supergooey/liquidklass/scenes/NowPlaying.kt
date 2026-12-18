@@ -92,12 +92,8 @@ internal data class Episode(
     val artAlignment: Alignment = Alignment.Center,
 )
 
-// Art for this prototype only (scenery, plus Pokémon and One Piece fan art).
+// Art for this prototype only (Pokémon, One Piece and Yu-Gi-Oh! fan art).
 // Shows and episodes are made up.
-internal val SceneryEpisode = Episode(
-    "Countryside", "Rolling Hills", 12, "Dec 14", minutes(32, 40), R.drawable.scenery,
-    artAlignment = Alignment.BottomCenter,
-)
 internal val DragoniteEpisode =
     Episode(
         "Tall Grass", "Dragonite Delivers the Mail", 149, "Dec 14", minutes(47, 9), R.drawable.dragonite,

@@ -25,7 +25,7 @@ enum class Scene(
     ),
     Pinboard(
         title = "Pinboard",
-        description = "Full-bleed photo feed under wavy tabs and a glass toolbar.",
+        description = "Photo grid with a glass toolbar; long-press a pin for the radial menu.",
         section = SceneSection.Prototypes,
         content = { PinboardScene() },
     ),

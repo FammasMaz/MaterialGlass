@@ -43,20 +43,19 @@ import kotlin.math.round
 import kotlin.math.roundToInt
 
 /**
- * An account button shaped like a [GlassSplitButton]: one pill split in two,
- * the user's photo on the leading half and a glass overflow button on the
- * trailing half.
+ * An account button laid out like a [GlassSplitButton]: the user's photo in
+ * a circle on the leading side and a glass overflow button on the trailing
+ * half.
  *
- * The photo fills its whole side, edge to edge, in the split button's
- * leading shape (round outside, the size's small inner corner at the seam).
- * There's no glass under it. The trailing side is the split button's
+ * The photo fills a circle the button's height across, with no glass under
+ * it. The trailing side is the split button's
  * trailing shape around M3's more icon, a plain action (no checked state).
  * Pressing either side squishes it into [PressShape]'s rect and grows it,
  * taking the room from the other side on the split button's calm springs.
  * The seam never blobs, since only one side is glass.
  *
- * @param avatarWidth the photo side's width at rest. Wider than the height
- * reads as a face rather than a pill.
+ * @param avatarWidth the photo side's width at rest. The height makes a
+ * circle; wider makes a pill.
  */
 @Composable
 fun GlassScope.GlassAvatarSplitButton(
@@ -66,7 +65,7 @@ fun GlassScope.GlassAvatarSplitButton(
     onTrailingClick: () -> Unit,
     modifier: Modifier = Modifier,
     size: GlassSplitButtonSize = GlassSplitButtonSize.Medium,
-    avatarWidth: Dp = size.height * 1.3f,
+    avatarWidth: Dp = size.height,
     trailingContainerColor: Color = MaterialTheme.colorScheme.primaryContainer,
     trailingContentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
     appearance: GlassAppearance = GlassSplitButtonDefaults.appearance(size),
@@ -143,8 +142,8 @@ fun GlassScope.GlassAvatarSplitButton(
 
 /**
  * The photo side: sized like a split button side ([width] plus the press
- * trade, the size's height scaled by its own press) and clipped to the
- * leading shape, squishing into the pressed corner like the glass does.
+ * trade, the size's height scaled by its own press) and clipped round,
+ * squishing into the pressed corner like the glass does.
  */
 @Composable
 private fun AvatarSide(
@@ -171,7 +170,7 @@ private fun AvatarSide(
         animationSpec = GlassSplitButtonDefaults.MotionScheme.fastSpatialSpec(),
     )
     val full = size.height / 2
-    val corners = GlassCorners(topStart = full, topEnd = size.innerCorner, bottomEnd = size.innerCorner, bottomStart = full)
+    val corners = GlassCorners(full)
         .lerpTo(GlassCorners(PressShape.corner(size.height)), squish)
 
     Box(
