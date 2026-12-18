@@ -56,8 +56,11 @@ import dev.supergooey.liquidklass.glass.GlassScope
 import dev.supergooey.liquidklass.ui.theme.LiquidKlassTheme
 import com.materialkolor.PaletteStyle
 
-/** The scene's Material You seed: the green from the seed swatches. */
-private val PinboardSeed = Color(0xFF4CAF50)
+/**
+ * The scene's Material You seed: the blue from [ThemeSeeds]. In Expressive
+ * its tertiary comes out green, so the + is green against the blue toolbar.
+ */
+private val PinboardSeed = Color(0xFF3F6FD8)
 
 /** Gap between tiles, and at the grid's sides. */
 private val TileGap = 4.dp
@@ -73,7 +76,7 @@ private const val DarkModeFadeMillis = 400
  * A Pinterest-style feed: a grid of uniform rounded photo tiles with the
  * glass floating toolbar at the bottom. Long-pressing a pin lifts it over a
  * scrim and opens a glass radial menu under the finger, while the toolbar
- * slides out of the way. In the green Material You seed theme (Expressive
+ * slides out of the way. In the blue Material You seed theme (Expressive
  * style), starting light; the + toggles dark mode.
  */
 @Composable
@@ -172,7 +175,7 @@ private fun glassTint(dark: Boolean): GlassTint {
     )
 }
 
-/** The toolbar's destinations, in order. */
+/** The toolbar's destinations, in order. Home, the first, is the only one with the +. */
 private val Destinations = listOf(
     R.drawable.pin_home to "Home",
     R.drawable.pin_search to "Search",
@@ -181,16 +184,17 @@ private val Destinations = listOf(
 )
 
 /**
- * The glass floating toolbar, its + always out. Tapping a destination moves
- * the selection pill to it, as does dragging across them; Home starts
- * selected. The glass is tinted [glass]; the + is [onFabClick], in
- * tertiary.
+ * The glass floating toolbar. Tapping a destination moves the selection pill
+ * to it, as does dragging across them; Home starts selected. The + is out
+ * only on Home, tucking into the pill on any other destination and coming
+ * back out on returning. The glass is tinted [glass]; the + is [onFabClick],
+ * in tertiary.
  */
 @Composable
 private fun GlassScope.PinboardToolbar(glass: GlassTint, onFabClick: () -> Unit, modifier: Modifier = Modifier) {
     var selected by remember { mutableIntStateOf(0) }
     GlassHorizontalFloatingToolbar(
-        showFab = true,
+        showFab = selected == 0,
         onFabClick = onFabClick,
         modifier = modifier,
         fabIcon = {
