@@ -1,9 +1,11 @@
 package dev.supergooey.liquidklass.scenes
 
 import androidx.compose.runtime.Composable
+import dev.supergooey.liquidklass.reel.SizzleReelScene
 
 /** The landing screen's groups, in the order they're listed. */
 enum class SceneSection(val title: String) {
+    Showcase("Showcase"),
     Prototypes("Prototypes"),
     GlassComparison("Glass Comparison"),
 }
@@ -15,6 +17,12 @@ enum class Scene(
     val section: SceneSection,
     val content: @Composable () -> Unit,
 ) {
+    SizzleReel(
+        title = "Sizzle Reel",
+        description = "From flat M3 Expressive to glass, scripted on the real components.",
+        section = SceneSection.Showcase,
+        content = { SizzleReelScene() },
+    ),
     Pinboard(
         title = "Pinboard",
         description = "Full-bleed photo feed under wavy tabs and a glass toolbar.",

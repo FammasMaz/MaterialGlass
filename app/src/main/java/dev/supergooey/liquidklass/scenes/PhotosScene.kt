@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
@@ -58,7 +59,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -146,77 +149,110 @@ fun PhotosScene() {
     var seedIndex by remember { mutableIntStateOf(StartSeed) }
     SystemBarIcons(dark = dark)
 
-    val gridState = rememberLazyGridState()
-    val month by remember {
-        derivedStateOf { Entries.getOrNull(gridState.firstVisibleItemIndex)?.month ?: 0 }
+    LiquidKlassTheme(darkTheme = dark, seedColor = Seeds[seedIndex]) {
+        PhotosScreen(
+            selectedMonth = selectedMonth,
+            onSelectedMonthChange = { selectedMonth = it },
+            onFilterClick = { seedIndex = (seedIndex + 1) % Seeds.size },
+            onOverflowClick = { dark = !dark },
+            dark = dark,
+        )
     }
+}
+
+/** The seed the Photos scene starts on. */
+internal val PhotosStartSeed: Color? = Seeds[StartSeed]
+
+/** The grid index of November's header, the second month's. */
+internal val PhotosNovemberHeader: Int = Entries.indexOfFirst { it is GridEntry.Header && it.month == 1 }
+
+/** The month the grid's scrolled to, as [PhotosScreen]'s split button shows it. */
+internal fun LazyGridState.photosMonth(): Int = Entries.getOrNull(firstVisibleItemIndex)?.month ?: 0
+
+/**
+ * The Photos screen in the current theme, its state hoisted so a host can
+ * drive it (the scene, or the sizzle reel's scripted demo).
+ * [onSplitButtonPlaced] reports where the split button is.
+ */
+@Composable
+internal fun PhotosScreen(
+    selectedMonth: Int?,
+    onSelectedMonthChange: (Int?) -> Unit,
+    onFilterClick: () -> Unit,
+    onOverflowClick: () -> Unit,
+    dark: Boolean,
+    modifier: Modifier = Modifier,
+    gridState: LazyGridState = rememberLazyGridState(),
+    onSplitButtonPlaced: (LayoutCoordinates) -> Unit = {},
+) {
+    val month by remember(gridState) { derivedStateOf { gridState.photosMonth() } }
     val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
-    LiquidKlassTheme(darkTheme = dark, seedColor = Seeds[seedIndex]) {
-        GlassScope(modifier = Modifier.fillMaxSize()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.surface),
+    GlassScope(modifier = modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.surface),
+        ) {
+            // Runs under the status bar and the glass, like Photos, so
+            // there's something to refract even at rest.
+            LazyVerticalGrid(
+                state = gridState,
+                columns = GridCells.Adaptive(MinCellSize),
+                contentPadding = PaddingValues(bottom = navBar),
+                horizontalArrangement = Arrangement.spacedBy(CellSpacing),
+                verticalArrangement = Arrangement.spacedBy(CellSpacing),
+                modifier = Modifier.fillMaxSize(),
             ) {
-                // Runs under the status bar and the glass, like Photos, so
-                // there's something to refract even at rest.
-                LazyVerticalGrid(
-                    state = gridState,
-                    columns = GridCells.Adaptive(MinCellSize),
-                    contentPadding = PaddingValues(bottom = navBar),
-                    horizontalArrangement = Arrangement.spacedBy(CellSpacing),
-                    verticalArrangement = Arrangement.spacedBy(CellSpacing),
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    Entries.forEach { entry ->
-                        when (entry) {
-                            is GridEntry.Header -> item(span = { GridItemSpan(maxLineSpan) }) {
-                                Text(
-                                    text = Months[entry.month].first,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.padding(start = BarMargin, top = 24.dp, bottom = 12.dp),
-                                )
-                            }
-                            is GridEntry.Photo -> item {
-                                PhotoCell(entry.res, selected = entry.month == selectedMonth)
-                            }
+                Entries.forEach { entry ->
+                    when (entry) {
+                        is GridEntry.Header -> item(span = { GridItemSpan(maxLineSpan) }) {
+                            Text(
+                                text = Months[entry.month].first,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(start = BarMargin, top = 24.dp, bottom = 12.dp),
+                            )
+                        }
+                        is GridEntry.Photo -> item {
+                            PhotoCell(entry.res, selected = entry.month == selectedMonth)
                         }
                     }
                 }
+            }
 
-                Box(
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = statusBar + BarTopGap, start = BarMargin, end = BarMargin),
+            ) {
+                ClearSelectionPill(
+                    count = selectedMonth?.let { Months[it].second },
+                    onClick = { onSelectedMonthChange(null) },
+                    modifier = Modifier.align(Alignment.CenterStart),
+                )
+                GlassSplitButton(
+                    onLeadingClick = onFilterClick,
+                    checked = selectedMonth == month,
+                    onCheckedChange = { onSelectedMonthChange(if (it) month else null) },
+                    colors = GlassSplitButtonDefaults.primaryColors(),
+                    leadingContentPadding = FilterPadding,
+                    trailingContentPadding = MonthPadding,
+                    trailingContentDescription = null,
+                    trailingStateDescription = { if (it) "Month selected" else "Month not selected" },
+                    trailingContent = { MonthLabel(month) },
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = statusBar + BarTopGap, start = BarMargin, end = BarMargin),
+                        .align(Alignment.Center)
+                        .onPlaced(onSplitButtonPlaced),
                 ) {
-                    ClearSelectionPill(
-                        count = selectedMonth?.let { Months[it].second },
-                        onClick = { selectedMonth = null },
-                        modifier = Modifier.align(Alignment.CenterStart),
-                    )
-                    GlassSplitButton(
-                        onLeadingClick = { seedIndex = (seedIndex + 1) % Seeds.size },
-                        checked = selectedMonth == month,
-                        onCheckedChange = { selectedMonth = if (it) month else null },
-                        colors = GlassSplitButtonDefaults.primaryColors(),
-                        leadingContentPadding = FilterPadding,
-                        trailingContentPadding = MonthPadding,
-                        trailingContentDescription = null,
-                        trailingStateDescription = { if (it) "Month selected" else "Month not selected" },
-                        trailingContent = { MonthLabel(month) },
-                        modifier = Modifier.align(Alignment.Center),
-                    ) {
-                        Icon(Icons.Filled.FilterList, contentDescription = "Change theme color")
-                    }
-                    GlassCircleButton(
-                        onClick = { dark = !dark },
-                        modifier = Modifier.align(Alignment.CenterEnd),
-                    ) {
-                        Icon(Icons.Filled.MoreHoriz, contentDescription = if (dark) "Light mode" else "Dark mode")
-                    }
+                    Icon(Icons.Filled.FilterList, contentDescription = "Change theme color")
+                }
+                GlassCircleButton(
+                    onClick = onOverflowClick,
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                ) {
+                    Icon(Icons.Filled.MoreHoriz, contentDescription = if (dark) "Light mode" else "Dark mode")
                 }
             }
         }

@@ -57,6 +57,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -160,8 +162,8 @@ private class Playback(
 }
 
 @Composable
-private fun rememberPlayback(episode: Episode): Playback {
-    val playing = remember { mutableStateOf(true) }
+private fun rememberPlayback(episode: Episode, initialPlaying: Boolean): Playback {
+    val playing = remember { mutableStateOf(initialPlaying) }
     val speedIndex = remember { mutableIntStateOf(0) }
     val playback = remember(episode) { Playback(episode.durationMs, playing, speedIndex) }
     val scrubbing by playback.sliderInteraction.collectIsDraggedAsState()
@@ -174,6 +176,9 @@ private fun rememberPlayback(episode: Episode): Playback {
     return playback
 }
 
+/** Now Playing's pieces a host can ask the position of, via `onTargetPlaced`. */
+internal enum class NowPlayingTarget { Controls, Speed, Overflow }
+
 /**
  * Now Playing's content over [backdrop], sharp at the top and blurring
  * progressively into the episode, progress, media controls and speed group.
@@ -185,6 +190,10 @@ private fun rememberPlayback(episode: Episode): Playback {
  * For a transition in from elsewhere, [glassScale] shrinks every glass piece
  * away about its own center ([glassShrink]), and [contentAlpha] fades the
  * text and progress. Both are read while drawing.
+ *
+ * For a scripted demo, [playing] and [speedIndex] drive playback in place of
+ * taps, and [onTargetPlaced] reports where the controls, speed group and
+ * overflow button are.
  */
 @Composable
 internal fun GlassScope.NowPlayingLayer(
@@ -195,9 +204,15 @@ internal fun GlassScope.NowPlayingLayer(
     showTopBar: Boolean = true,
     glassScale: () -> Float = { 1f },
     contentAlpha: () -> Float = { 1f },
+    playing: Boolean? = null,
+    speedIndex: Int? = null,
+    onTargetPlaced: (NowPlayingTarget, LayoutCoordinates) -> Unit = { _, _ -> },
     backdrop: @Composable (artHeight: Dp) -> Unit,
 ) {
-    val playback = rememberPlayback(episode)
+    val playback = rememberPlayback(episode, initialPlaying = playing ?: true)
+    // A scripted host (the sizzle reel) drives playback instead of taps.
+    if (playing != null) SideEffect { playback.playing = playing }
+    if (speedIndex != null) SideEffect { playback.speedIndex = speedIndex }
     val density = LocalDensity.current
     // Where the text starts: the blur and wash ramp up into it.
     var artHeight by remember { mutableStateOf(0.dp) }
@@ -212,7 +227,7 @@ internal fun GlassScope.NowPlayingLayer(
                     .weight(1f)
                     .onSizeChanged { artHeight = with(density) { it.height.toDp() } },
             ) {
-                if (showTopBar) NowPlayingTopBar(dark, onDarkChange, glassScale)
+                if (showTopBar) NowPlayingTopBar(dark, onDarkChange, glassScale, onTargetPlaced)
             }
 
             Column(
@@ -230,9 +245,19 @@ internal fun GlassScope.NowPlayingLayer(
                     PlaybackProgress(playback)
                 }
                 Spacer(Modifier.height(20.dp))
-                NowPlayingControls(playback, Modifier.glassShrink(scale = glassScale))
+                NowPlayingControls(
+                    playback,
+                    Modifier
+                        .glassShrink(scale = glassScale)
+                        .onPlaced { onTargetPlaced(NowPlayingTarget.Controls, it) },
+                )
                 Spacer(Modifier.height(24.dp))
-                SpeedGroup(playback, Modifier.glassShrink(scale = glassScale))
+                SpeedGroup(
+                    playback,
+                    Modifier
+                        .glassShrink(scale = glassScale)
+                        .onPlaced { onTargetPlaced(NowPlayingTarget.Speed, it) },
+                )
             }
         }
     }
@@ -247,6 +272,7 @@ private fun GlassScope.NowPlayingTopBar(
     dark: Boolean,
     onDarkChange: (Boolean) -> Unit,
     glassScale: () -> Float,
+    onTargetPlaced: (NowPlayingTarget, LayoutCoordinates) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
@@ -274,7 +300,9 @@ private fun GlassScope.NowPlayingTopBar(
             size = size,
             width = GlassIconButtonWidth.Wide,
             appearance = appearance,
-            modifier = Modifier.glassShrink(scale = glassScale),
+            modifier = Modifier
+                .glassShrink(scale = glassScale)
+                .onPlaced { onTargetPlaced(NowPlayingTarget.Overflow, it) },
         ) {
             Icon(
                 Icons.Rounded.MoreVert,
