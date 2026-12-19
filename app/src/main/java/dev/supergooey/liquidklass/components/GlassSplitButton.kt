@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import dev.supergooey.liquidklass.glass.GlassAppearance
+import dev.supergooey.liquidklass.glass.sizedFor
 import dev.supergooey.liquidklass.glass.GlassCorners
 import dev.supergooey.liquidklass.glass.GlassGroup
 import dev.supergooey.liquidklass.glass.GlassScope
@@ -106,13 +107,6 @@ object GlassSplitButtonDefaults {
     val Gap = 4.dp
 
     /**
-     * How far a pressed side reaches to blob into the other once its growth
-     * has eaten the whole gap. Small: the split is permanent here, not a
-     * transition, so the seam only softens for a moment instead of fusing.
-     */
-    val PressMergeRadius = 4.dp
-
-    /**
      * The other side's spring. Calmer than the media controls' and FAB
      * menu's (60 / 0.45): it still lags the press a little, so the seam
      * squeezes before it gives way, but it doesn't bounce back past its size.
@@ -156,16 +150,12 @@ object GlassSplitButtonDefaults {
     )
 
     /**
-     * [Appearance] with the bevel and extrusion cut down below Medium. At
-     * 12dp the bevel is nearly a third of a Small button and wider than its
-     * 6dp inner corners, so it creases into hard lines there. Medium and up
-     * keep [Appearance] as tuned.
+     * [Appearance] with the bevel and extrusion sized for [size]'s height
+     * ([sizedFor]): cut down below Medium, where 12dp would be nearly a third
+     * of a Small button and wider than its 6dp inner corners, creasing into
+     * hard lines; grown above it, where 12dp looks flat on a 96dp button.
      */
-    fun appearance(size: GlassSplitButtonSize): GlassAppearance = when (size) {
-        GlassSplitButtonSize.ExtraSmall -> Appearance.copy(bevelWidth = 6.dp, extrusion = 2.5.dp)
-        GlassSplitButtonSize.Small -> Appearance.copy(bevelWidth = 8.dp, extrusion = 3.dp)
-        else -> Appearance
-    }
+    fun appearance(size: GlassSplitButtonSize): GlassAppearance = Appearance.sizedFor(size.height)
 
     /** Barely any overshoot either way. */
     fun checkedSpec(stiffness: Float = Spring.StiffnessMediumLow) = spring(
@@ -280,11 +270,10 @@ object GlassSplitButtonDefaults {
  * that growth with the press's lagging shove. Until the shove catches up, the
  * growth eats into the gap between them. So the total never changes.
  *
- * [sizes] is each piece's change along the axis, [gaps] each gap's (gap k is
- * between pieces k and k + 1), and [leads] how far each piece's growth is
- * ahead of its neighbors giving way, per side: how much gap it's squeezing.
+ * [sizes] is each piece's change along the axis, and [gaps] each gap's (gap
+ * k is between pieces k and k + 1).
  */
-internal class PressTrade(val sizes: FloatArray, val gaps: FloatArray, val leads: FloatArray)
+internal class PressTrade(val sizes: FloatArray, val gaps: FloatArray)
 
 internal fun pressTrade(press: FloatArray, shove: FloatArray, growth: FloatArray): PressTrade {
     val n = press.size
@@ -304,8 +293,7 @@ internal fun pressTrade(press: FloatArray, shove: FloatArray, growth: FloatArray
     val gaps = FloatArray((n - 1).coerceAtLeast(0)) { k ->
         -(p[k] - shove[k]) * share[k] - (p[k + 1] - shove[k + 1]) * share[k + 1]
     }
-    val leads = FloatArray(n) { i -> (p[i] - shove[i]).coerceAtLeast(0f) * share[i] }
-    return PressTrade(sizes, gaps, leads)
+    return PressTrade(sizes, gaps)
 }
 
 /** The split button's springs, shared by its layout and its two sides. */
@@ -343,15 +331,14 @@ internal class GlassSplitButtonState {
  *   for the size and scales up by [PressShape.Scale], taking the room from
  *   the other side on a softer, lagging spring. Both sides are the same
  *   height, so they grow equally tall. The growth runs ahead of the other
- *   side giving way, so it eats the seam and the two fuse for a moment
- *   ([pressMergeRadius]), then pinch apart as the other side catches up.
+ *   side giving way, so it squeezes the seam, which opens back up as the
+ *   other side catches up. The sides never merge.
  * - **Checked**, the trailing side's inner corners round off fully (a
  *   circle around M3's chevron, a pill around a label), its tint changes to
  *   the checked pair, and its content gets the progress to turn an icon.
  *
  * It's a permanent split, not a transition, so it moves calmly: M3's
- * standard springs, a reactor spring that doesn't bounce, and only a small
- * merge while a press squeezes the seam.
+ * standard springs and a reactor spring that doesn't bounce.
  *
  * The trailing side is a slot: M3's chevron by default, or a label that
  * carries the selected state (Google Photos' month pill), with an icon-only
@@ -378,7 +365,6 @@ fun GlassScope.GlassSplitButton(
     border: BorderStroke? = null,
     appearance: GlassAppearance = GlassSplitButtonDefaults.appearance(size),
     gap: Dp = GlassSplitButtonDefaults.Gap,
-    pressMergeRadius: Dp = GlassSplitButtonDefaults.PressMergeRadius,
     tintAlpha: Float = GlassSplitButtonDefaults.TintAlpha,
     checkedStiffness: Float = Spring.StiffnessMediumLow,
     leadingContentPadding: PaddingValues = GlassSplitButtonDefaults.leadingContentPadding(size),
@@ -397,15 +383,6 @@ fun GlassScope.GlassSplitButton(
     }
 
     val gapPx = with(LocalDensity.current) { gap.toPx() }
-    // How far a side's press is squeezing the seam, as merge radius: fused
-    // once its growth has eaten the whole gap, crisp again once the other
-    // side has given way.
-    fun seamMerge(piece: Int): Dp {
-        val lead = state.trade().leads[piece]
-        val reach = if (gapPx > 0f) gapPx else PressShape.growth(state.restWidths[piece]).coerceAtLeast(1f)
-        return pressMergeRadius * (lead / reach).coerceIn(0f, 1f)
-    }
-
     val full = size.height / 2
     val c = state.checked.value
     val cc = c.coerceIn(0f, 1f)
@@ -431,7 +408,7 @@ fun GlassScope.GlassSplitButton(
                 border = border,
                 // Reaches for the trailing side as it shrinks away, so it
                 // blobs into it instead of just vanishing beside it.
-                mergeRadius = maxOf(seamMerge(0), GlassSplitButtonDefaults.CollapseMergeRadius * k),
+                mergeRadius = GlassSplitButtonDefaults.CollapseMergeRadius * k,
                 group = group,
                 appearance = appearance,
                 onClick = onLeadingClick,
@@ -456,7 +433,7 @@ fun GlassScope.GlassSplitButton(
                 tint = trailingTint.withTint(tintAlpha),
                 contentColor = trailingContent,
                 border = border,
-                mergeRadius = seamMerge(1),
+                mergeRadius = 0.dp,
                 group = group,
                 appearance = appearance,
                 onClick = { onCheckedChange(!checked) },

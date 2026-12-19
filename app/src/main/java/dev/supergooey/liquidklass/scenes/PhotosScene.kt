@@ -56,7 +56,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
@@ -67,21 +66,27 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import coil3.compose.AsyncImage
 import dev.supergooey.liquidklass.R
+import dev.supergooey.liquidklass.components.GlassIconButton
+import dev.supergooey.liquidklass.components.GlassIconButtonWidth
 import dev.supergooey.liquidklass.components.GlassSplitButton
 import dev.supergooey.liquidklass.components.GlassSplitButtonDefaults
+import dev.supergooey.liquidklass.components.GlassSplitButtonSize
 import dev.supergooey.liquidklass.components.PressShape
 import dev.supergooey.liquidklass.components.PressSpring
 import dev.supergooey.liquidklass.glass.GlassCorners
 import dev.supergooey.liquidklass.glass.GlassScope
 import dev.supergooey.liquidklass.ui.theme.LiquidKlassTheme
+import dev.supergooey.liquidklass.ui.theme.SeedBlue
 import kotlin.math.roundToInt
 
-/** Starts on Google blue; the filter button steps through the shared seed swatches from there. */
-private val StartSeed = Seeds.indexOf(Color(0xFF4285F4))
+/** Starts on the app's blue; the filter button steps through the shared seed swatches from there. */
+private val StartSeed = Seeds.indexOf(SeedBlue)
 
+/** The bar matches the other prototypes' top bars: Small glass, 16dp in, 8dp under the status bar. */
+private val BarSize = GlassSplitButtonSize.Small
 private val BarMargin = 16.dp
 private val BarTopGap = 8.dp
-private val BarHeight = 56.dp
+private val BarHeight = BarSize.height
 private val CellSpacing = 2.dp
 /** About three columns on a phone: fewer, bigger photos. */
 private val MinCellSize = 128.dp
@@ -92,10 +97,10 @@ private val SelectedCorner = 16.dp
 private val CheckBadgeSize = 24.dp
 
 /** Icon-only leading side: a little wider than tall, like Photos' filter button. */
-private val FilterPadding = PaddingValues(horizontal = 18.dp)
+private val FilterPadding = PaddingValues(horizontal = 14.dp)
 
-/** The month label: M3's leading padding, as the label side of a split button. */
-private val MonthPadding = PaddingValues(horizontal = 24.dp)
+/** The month label: M3's Small leading padding, as the label side of a split button. */
+private val MonthPadding = PaddingValues(horizontal = BarSize.leadingStartPadding)
 
 // Photos from Lorem Picsum (Unsplash license), shared with the music library.
 private val Photos = listOf(
@@ -146,8 +151,11 @@ fun PhotosScene() {
     var dark by remember { mutableStateOf(false) }
     var seedIndex by remember { mutableIntStateOf(StartSeed) }
     SystemBarIcons(dark = dark)
+    // The wallpaper swatch seeds from the wallpaper's primary, so cycling
+    // onto or off it animates like any other seed and keeps the scroll.
+    val wallpaperSeed = rememberWallpaperSeed()
 
-    LiquidKlassTheme(darkTheme = dark, seedColor = Seeds[seedIndex]) {
+    LiquidKlassTheme(darkTheme = dark, seedColor = Seeds[seedIndex] ?: wallpaperSeed) {
         PhotosScreen(
             selectedMonth = selectedMonth,
             onSelectedMonthChange = { selectedMonth = it },
@@ -223,6 +231,7 @@ private fun PhotosScreen(
                     onLeadingClick = onFilterClick,
                     checked = selectedMonth == month,
                     onCheckedChange = { onSelectedMonthChange(if (it) month else null) },
+                    size = BarSize,
                     colors = GlassSplitButtonDefaults.primaryColors(),
                     leadingContentPadding = FilterPadding,
                     trailingContentPadding = MonthPadding,
@@ -231,10 +240,16 @@ private fun PhotosScreen(
                     trailingContent = { MonthLabel(month) },
                     modifier = Modifier.align(Alignment.Center),
                 ) {
-                    Icon(Icons.Filled.FilterList, contentDescription = "Change theme color")
+                    Icon(
+                        Icons.Filled.FilterList,
+                        contentDescription = "Change theme color",
+                        modifier = Modifier.size(BarSize.leadingIconSize),
+                    )
                 }
-                GlassCircleButton(
+                GlassIconButton(
                     onClick = onOverflowClick,
+                    size = BarSize,
+                    width = GlassIconButtonWidth.Wide,
                     modifier = Modifier.align(Alignment.CenterEnd),
                 ) {
                     Icon(Icons.Filled.MoreHoriz, contentDescription = if (dark) "Light mode" else "Dark mode")
@@ -338,25 +353,17 @@ private fun GlassScope.ClearSelectionPill(count: Int?, onClick: () -> Unit, modi
         modifier = modifier,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(horizontal = BarSize.leadingStartPadding),
+            horizontalArrangement = Arrangement.spacedBy(BarSize.iconLabelSpacing),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Filled.Close, contentDescription = "Clear selection")
+            Icon(
+                Icons.Filled.Close,
+                contentDescription = "Clear selection",
+                modifier = Modifier.size(BarSize.leadingIconSize),
+            )
             Text("$lastCount")
         }
-    }
-}
-
-/** A 56dp glass circle in the bar's look. */
-@Composable
-private fun GlassScope.GlassCircleButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
-    GlassPressable(onClick = onClick, restCorner = BarHeight / 2, minWidth = BarHeight, modifier = modifier) {
-        Box(Modifier.size(BarHeight), contentAlignment = Alignment.Center) { content() }
     }
 }
 
@@ -372,7 +379,6 @@ private fun GlassScope.GlassPressable(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     scale: Float = 1f,
-    minWidth: Dp = 0.dp,
     content: @Composable () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -390,7 +396,7 @@ private fun GlassScope.GlassPressable(
             .layout { measurable, _ ->
                 // Measure the content at rest, then grow it about its center.
                 val height = BarHeight.toPx()
-                val natural = measurable.maxIntrinsicWidth(height.roundToInt()).coerceAtLeast(minWidth.roundToPx())
+                val natural = measurable.maxIntrinsicWidth(height.roundToInt())
                 val p = press.value.coerceAtLeast(0f)
                 val w = natural * PressShape.scale(p)
                 val h = height * PressShape.scale(p)
@@ -403,7 +409,7 @@ private fun GlassScope.GlassPressable(
                 corners = GlassCorners(lerp(restCorner, PressShape.corner(BarHeight), squish)),
                 tint = MaterialTheme.colorScheme.primaryContainer.copy(alpha = GlassSplitButtonDefaults.TintAlpha),
                 scale = scale.coerceAtLeast(0f),
-                appearance = GlassSplitButtonDefaults.Appearance,
+                appearance = GlassSplitButtonDefaults.appearance(BarSize),
             )
             .graphicsLayer { alpha = scale.coerceIn(0f, 1f) }
             .clickable(
@@ -417,7 +423,7 @@ private fun GlassScope.GlassPressable(
     ) {
         CompositionLocalProvider(
             LocalContentColor provides MaterialTheme.colorScheme.onPrimaryContainer,
-            LocalTextStyle provides MaterialTheme.typography.titleMedium,
+            LocalTextStyle provides GlassSplitButtonDefaults.labelStyle(BarSize),
         ) {
             content()
         }

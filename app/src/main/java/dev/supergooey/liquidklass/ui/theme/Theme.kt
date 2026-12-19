@@ -13,6 +13,12 @@ import com.materialkolor.DynamicMaterialExpressiveTheme
 import com.materialkolor.PaletteStyle
 
 /**
+ * The app's blue: the seed every scene starts on unless its colors come from
+ * somewhere else (art, wallpaper). Picked on the phone.
+ */
+val SeedBlue = Color(0xFF3F6FD8)
+
+/**
  * @param seedColor builds the color scheme from this color, in
  * [paletteStyle]. Null uses the wallpaper's dynamic colors. With a seed, changing it or
  * [darkTheme] animates every color role to the new scheme.

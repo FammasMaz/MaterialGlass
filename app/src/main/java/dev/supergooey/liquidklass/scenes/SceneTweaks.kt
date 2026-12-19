@@ -33,13 +33,14 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import dev.supergooey.liquidklass.ui.theme.SeedBlue
 
 // Shared bits of the scenes' tweaks sheets.
 
 /** Theme seed colors. Null uses the wallpaper's dynamic colors. */
 internal val Seeds: List<Color?> = listOf(
     null,
-    Color(0xFF4285F4), // blue
+    SeedBlue,
     Color(0xFF009688), // teal
     Color(0xFF4CAF50), // green
     Color(0xFFFFC107), // amber

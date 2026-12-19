@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.supergooey.liquidklass.glass.GlassAppearance
+import dev.supergooey.liquidklass.glass.sizedFor
 import dev.supergooey.liquidklass.glass.GlassCorners
 import dev.supergooey.liquidklass.glass.GlassGroup
 import dev.supergooey.liquidklass.glass.GlassScope
@@ -56,14 +57,6 @@ object GlassMediaControlsDefaults {
 
     val SideIconSize = 32.dp
     val PlayIconSize = 40.dp
-
-    /**
-     * Bridges a pressed button to its neighbors while it shoves them. Two
-     * shapes `gap` apart only bridge past 2 * gap, so this is a little over
-     * twice [Spacing]. It scales with how far the gap is squeezed, so it's
-     * gone once the neighbors catch up and the gap is back to [Spacing].
-     */
-    val PressMergeRadius = 18.dp
 
     /**
      * Drives a pressed button's neighbors. Softer than the pressed button's
@@ -98,8 +91,8 @@ object GlassMediaControlsDefaults {
     /** How strongly the container colors tint the glass, as in the floating toolbar. */
     const val TintAlpha = 0.75f
 
-    /** The GlassScope default, which the floating toolbar uses too. */
-    val Appearance = GlassAppearance()
+    /** The GlassScope default, its bevel and extrusion sized for the buttons' [Height]: 20dp and 6dp, as tuned. */
+    val Appearance = GlassAppearance().sizedFor(Height)
 
 
     /**
@@ -149,8 +142,9 @@ data class GlassMediaControlsColors(
  * Presses trade space between the buttons. Every pressed button presses as
  * [PressShape] says: into the small-cornered rect for its height, scaled up
  * uniformly. Neighbors only get narrower and pushed. The pressed button grows ahead of its
- * neighbors giving way, so it squeezes the gap and blobs into them, then
- * shoves them clear: held, the gaps are back to [GlassMediaControlsDefaults.Spacing].
+ * neighbors giving way, so it squeezes the gap, then shoves them clear: held,
+ * the gaps are back to [GlassMediaControlsDefaults.Spacing]. Presses never
+ * merge the buttons; only traveling does.
  * - A pressed side button takes its room from the play button.
  * - A pressed play button squeezes both side buttons (or, with them tucked
  *   away, just grows).
@@ -164,7 +158,6 @@ fun GlassScope.GlassMediaControls(
     modifier: Modifier = Modifier,
     colors: GlassMediaControlsColors = GlassMediaControlsDefaults.colors(),
     appearance: GlassAppearance = GlassMediaControlsDefaults.Appearance,
-    pressMergeRadius: Dp = GlassMediaControlsDefaults.PressMergeRadius,
     travelMergeRadius: Dp = GlassMediaControlsDefaults.TravelMergeRadius,
     tintAlpha: Float = GlassMediaControlsDefaults.TintAlpha,
     expansionStiffness: Float = Spring.StiffnessVeryLow,
@@ -236,7 +229,6 @@ fun GlassScope.GlassMediaControls(
                 shove = replayShove,
                 spatialSpec = spatialSpec,
                 shoveSpec = shoveSpec,
-                gapGrowth = sidePressGrowth,
                 restCorner = GlassMediaControlsDefaults.SideCorner,
                 pressedCorner = pressedCorner,
                 enabled = playing,
@@ -245,7 +237,6 @@ fun GlassScope.GlassMediaControls(
                 tint = sideTint,
                 group = group,
                 appearance = appearance,
-                pressMergeRadius = pressMergeRadius,
                 onClick = onReplay,
             ) {
                 MediaIcon(Icons.Filled.Replay10, "Replay 10 seconds", GlassMediaControlsDefaults.SideIconSize, colors.sideContentColor)
@@ -255,7 +246,6 @@ fun GlassScope.GlassMediaControls(
                 shove = playShove,
                 spatialSpec = spatialSpec,
                 shoveSpec = shoveSpec,
-                gapGrowth = playPressGrowth / 2,
                 restCorner = if (playing) {
                     GlassMediaControlsDefaults.PlayingCorner
                 } else {
@@ -265,7 +255,6 @@ fun GlassScope.GlassMediaControls(
                 tint = playTint,
                 group = group,
                 appearance = appearance,
-                pressMergeRadius = pressMergeRadius,
                 onClick = { onPlayingChange(!playing) },
             ) {
                 Crossfade(playing, animationSpec = MaterialTheme.motionScheme.fastEffectsSpec()) { isPlaying ->
@@ -282,7 +271,6 @@ fun GlassScope.GlassMediaControls(
                 shove = forwardShove,
                 spatialSpec = spatialSpec,
                 shoveSpec = shoveSpec,
-                gapGrowth = sidePressGrowth,
                 restCorner = GlassMediaControlsDefaults.SideCorner,
                 pressedCorner = pressedCorner,
                 enabled = playing,
@@ -291,7 +279,6 @@ fun GlassScope.GlassMediaControls(
                 tint = sideTint,
                 group = group,
                 appearance = appearance,
-                pressMergeRadius = pressMergeRadius,
                 onClick = onForward,
             ) {
                 MediaIcon(Icons.Filled.Forward10, "Forward 10 seconds", GlassMediaControlsDefaults.SideIconSize, colors.sideContentColor)
@@ -370,13 +357,11 @@ private fun GlassScope.MediaButton(
     shove: Animatable<Float, *>,
     spatialSpec: AnimationSpec<Float>,
     shoveSpec: AnimationSpec<Float>,
-    gapGrowth: Dp,
     restCorner: Dp,
     pressedCorner: Dp,
     tint: Color,
     group: GlassGroup,
     appearance: GlassAppearance,
-    pressMergeRadius: Dp,
     onClick: () -> Unit,
     enabled: Boolean = true,
     scale: Float = 1f,
@@ -401,12 +386,6 @@ private fun GlassScope.MediaButton(
                 group = group,
                 scale = scale,
                 appearance = appearance,
-                // Merges only while this press is squeezing the gap, so it
-                // blobs into its neighbors mid-shove and sits crisp once
-                // they've been pushed clear.
-                mergeRadius = pressMergeRadius *
-                    (gapGrowth / GlassMediaControlsDefaults.Spacing * (press.value - shove.value))
-                        .coerceIn(0f, 1f),
             )
             // After .glass, so it fades the content drawn on the glass.
             .graphicsLayer { alpha = contentAlpha }

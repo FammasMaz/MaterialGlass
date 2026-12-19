@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import dev.supergooey.liquidklass.R
 import dev.supergooey.liquidklass.glass.GlassAppearance
+import dev.supergooey.liquidklass.glass.sizedFor
 import dev.supergooey.liquidklass.glass.GlassCorners
 import dev.supergooey.liquidklass.glass.GlassGroup
 import dev.supergooey.liquidklass.glass.GlassScope
@@ -139,7 +140,13 @@ object GlassFloatingToolbarDefaults {
 
     const val TintAlpha = 0.75f
 
-    val Appearance = GlassAppearance()
+    /**
+     * Sized ([sizedFor]) for the smaller of the pill and a [fabSize] FAB: the
+     * Baseline FAB's 56dp, or the 64dp pill next to a bigger one. The pill
+     * and FAB merge, so they share one appearance.
+     */
+    fun appearance(fabSize: GlassFabSize): GlassAppearance =
+        GlassAppearance().sizedFor(minOf(PillHeight, fabSize.containerSize))
 
     /** Same as the media controls. */
     const val ExpansionStiffness = Spring.StiffnessVeryLow
@@ -210,7 +217,7 @@ fun GlassScope.GlassHorizontalFloatingToolbar(
     modifier: Modifier = Modifier,
     colors: FloatingToolbarColors = GlassFloatingToolbarDefaults.colors(),
     fabSize: GlassFabSize = GlassFabSize.Baseline,
-    appearance: GlassAppearance = GlassFloatingToolbarDefaults.Appearance,
+    appearance: GlassAppearance = GlassFloatingToolbarDefaults.appearance(fabSize),
     tintAlpha: Float = GlassFloatingToolbarDefaults.TintAlpha,
     travelMergeRadius: Dp = GlassFloatingToolbarDefaults.TravelMergeRadius,
     expansionStiffness: Float = GlassFloatingToolbarDefaults.ExpansionStiffness,

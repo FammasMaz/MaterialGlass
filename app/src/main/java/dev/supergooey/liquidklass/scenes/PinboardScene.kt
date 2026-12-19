@@ -54,13 +54,14 @@ import dev.supergooey.liquidklass.components.GlassRadialMenuState
 import dev.supergooey.liquidklass.components.glassRadialMenuSource
 import dev.supergooey.liquidklass.glass.GlassScope
 import dev.supergooey.liquidklass.ui.theme.LiquidKlassTheme
+import dev.supergooey.liquidklass.ui.theme.SeedBlue
 import com.materialkolor.PaletteStyle
 
 /**
  * The scene's Material You seed: a blue picked on the phone. In Expressive
  * its tertiary comes out green, so the + is green against the blue toolbar.
  */
-private val PinboardSeed = Color(0xFF3F6FD8)
+private val PinboardSeed = SeedBlue
 
 /** Gap between tiles, and at the grid's sides. */
 private val TileGap = 4.dp

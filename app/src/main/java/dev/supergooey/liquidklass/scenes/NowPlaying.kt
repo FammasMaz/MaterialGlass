@@ -83,6 +83,8 @@ import dev.supergooey.liquidklass.components.GlassSplitButtonSize
 import dev.supergooey.liquidklass.glass.GlassAppearance
 import dev.supergooey.liquidklass.glass.GlassScope
 import dev.supergooey.liquidklass.ui.theme.LiquidKlassTheme
+import dev.supergooey.liquidklass.ui.theme.SeedBlue
+import com.materialkolor.PaletteStyle
 import com.materialkolor.ktx.themeColor
 import kotlinx.coroutines.delay
 
@@ -104,8 +106,8 @@ private val DragoniteEpisode =
         artAlignment = Alignment.BottomCenter,
     )
 
-/** The theme's seed until the art's own is worked out: the palette menu's blue. */
-private val FallbackSeed = Color(0xFF3F6FD8)
+/** The theme's seed should the art's own not work out: the app's blue. */
+private val FallbackSeed = SeedBlue
 
 private fun minutes(m: Int, s: Int) = (m * 60L + s) * 1000L
 
@@ -174,7 +176,8 @@ private fun rememberPlayback(episode: Episode, initialPlaying: Boolean): Playbac
  * A podcast's Now Playing screen: the episode's art fills the screen, sharp
  * at the top and blurring progressively into the episode, wavy progress,
  * glass media controls and speed group. The theme's seeded from the art
- * (Material's quantizer and scorer, what Android runs on wallpapers); the
+ * (Material's quantizer and scorer, what Android runs on wallpapers), in the
+ * Vibrant style; the
  * overflow button toggles dark mode.
  */
 @Composable
@@ -183,7 +186,8 @@ fun NowPlayingScene() {
     SystemBarIcons(dark = dark)
     val episode = DragoniteEpisode
     val seed = rememberArtSeed(episode.art)
-    LiquidKlassTheme(darkTheme = dark, seedColor = seed) {
+    // Vibrant: art seeds often come out muted in Tonal spot; this keeps more of their color.
+    LiquidKlassTheme(darkTheme = dark, seedColor = seed, paletteStyle = PaletteStyle.Vibrant) {
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
             GlassScope(modifier = Modifier.fillMaxSize()) {
                 NowPlayingLayer(episode = episode, dark = dark, onDarkChange = { dark = it })

@@ -32,7 +32,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -69,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.util.lerp
 import dev.supergooey.liquidklass.glass.GlassAppearance
+import dev.supergooey.liquidklass.glass.sizedFor
 import dev.supergooey.liquidklass.glass.GlassCorners
 import dev.supergooey.liquidklass.glass.GlassGroup
 import dev.supergooey.liquidklass.glass.GlassScope
@@ -123,16 +123,8 @@ object GlassFabMenuDefaults {
     val ItemGap = 4.dp
 
     /**
-     * Turns how far a press has squeezed a gap into merge radius, as in the
-     * media controls (18dp for their 8dp gap). Two shapes `gap` apart bridge
-     * past 2 * gap, so this blobs once a press has eaten about half a gap,
-     * and lets go once the neighbors catch up and the gap is back.
-     */
-    const val PressMergeFactor = 2.25f
-
-    /**
      * Drives a pressed piece's neighbors. Softer than the press itself, so
-     * they lag it: the press squeezes the gap (and blobs) before they give way.
+     * they lag it: the press squeezes the gap before they give way.
      * Bouncy, so they overshoot when squished, and again coming back on
      * release. Same reactor spring as the media controls.
      */
@@ -173,7 +165,12 @@ object GlassFabMenuDefaults {
 
     const val TintAlpha = 0.75f
 
-    val Appearance = GlassAppearance()
+    /**
+     * Sized ([sizedFor]) for the items and close button, the smallest pieces
+     * at 56dp. The whole menu merges, so it shares one appearance, and a
+     * Medium or Large FAB takes theirs.
+     */
+    val Appearance = GlassAppearance().sizedFor(ItemHeight)
 
     /** Bouncy out, calm in, as in the media controls. */
     fun expansionSpec(expanding: Boolean, stiffness: Float = Spring.StiffnessVeryLow): AnimationSpec<Float> = spring(
@@ -270,9 +267,6 @@ internal class GlassFabMenuState {
     /** The FAB's size, for how far its press grows. Set by the menu. */
     var fabSize = GlassFabSize.Medium
 
-    /** Turns a squeezed gap into merge radius. Set by the menu. */
-    var pressMergeFactor by mutableFloatStateOf(GlassFabMenuDefaults.PressMergeFactor)
-
     /** The FAB's current side, from the FAB's size to the close button's. */
     fun fabLength(): Dp = lerp(fabSize.containerSize, GlassFabMenuDefaults.CloseButtonSize, checkedProgress.value.coerceIn(0f, 1f))
 
@@ -361,25 +355,6 @@ internal class GlassFabMenuState {
         }
         return heights to gaps
     }
-
-    /**
-     * How far piece [piece]'s press is squeezing the gaps beside it, as merge
-     * radius: blobs into its neighbors only while it's ahead of them giving
-     * way, then pinches off.
-     */
-    fun pressMerge(piece: Int, count: Int, linked: Boolean): Dp {
-        val below = piece > 1 || (piece == 1 && linked)
-        val above = piece < count && (piece > 0 || linked)
-        val neighbors = (if (below) 1 else 0) + (if (above) 1 else 0)
-        if (neighbors == 0) return 0.dp
-        val press = (if (piece == 0) fabPress.value else itemPresses[piece - 1].value).coerceAtLeast(0f)
-        val shove = if (piece == 0) fabShove.value else itemShoves[piece - 1].value
-        val growth = pressGrowth(piece)
-        val lead = growth / neighbors * (press - shove).coerceAtLeast(0f)
-        // The widest gap it's squeezing bounds how far it needs to reach.
-        val gap = if (piece <= 1) GlassFabMenuDefaults.CloseButtonGap else GlassFabMenuDefaults.ItemGap
-        return lead.coerceAtMost(gap) * pressMergeFactor
-    }
 }
 
 /**
@@ -412,8 +387,6 @@ internal class GlassFabMenuItemSlot {
  *
  * @param travelMergeRadius how far an item reaches to blob with its
  * neighbors at the midpoint of its trip out or in.
- * @param pressMergeFactor how readily a pressed piece blobs into the
- * neighbors it squeezes: merge radius per dp of gap the press has eaten.
  */
 @Composable
 fun GlassScope.GlassFabMenu(
@@ -424,7 +397,6 @@ fun GlassScope.GlassFabMenu(
     fabSize: GlassFabSize = GlassFabSize.Medium,
     appearance: GlassAppearance = GlassFabMenuDefaults.Appearance,
     travelMergeRadius: Dp = GlassFabMenuDefaults.TravelMergeRadius,
-    pressMergeFactor: Float = GlassFabMenuDefaults.PressMergeFactor,
     tintAlpha: Float = GlassFabMenuDefaults.TintAlpha,
     staggerDelayMillis: Long = GlassFabMenuDefaults.StaggerDelayMillis,
     expansionStiffness: Float = Spring.StiffnessVeryLow,
@@ -435,7 +407,6 @@ fun GlassScope.GlassFabMenu(
     val state = remember { GlassFabMenuState() }
     SideEffect {
         state.fabSize = fabSize
-        state.pressMergeFactor = pressMergeFactor
     }
     val currentOnExpandedChange by rememberUpdatedState(onExpandedChange)
     val stableOnExpandedChange = remember { { value: Boolean -> currentOnExpandedChange(value) } }
@@ -491,7 +462,6 @@ fun GlassScope.GlassFabMenu(
                 // The close button's own height change: its press growth,
                 // less what the bottom item's press takes from it.
                 heightDelta = { with(state) { pressDeltas(itemCount, expanded).first[0] } },
-                pressMerge = { state.pressMerge(0, state.itemCount, expanded) },
                 fabSize = fabSize,
                 colors = colors,
                 tintAlpha = tintAlpha,
@@ -592,8 +562,8 @@ fun GlassScope.GlassFabMenu(
  * it squishes toward [PressShape]'s corner and scales up uniformly, wider
  * toward the leading edge and taller by taking the room from its neighbors
  * above and below (the close button included), which squish to make it. It grows
- * ahead of them giving way, so it squeezes the gaps and blobs into them for
- * a moment, then they bounce back on release.
+ * ahead of them giving way, so it squeezes the gaps without merging into
+ * them, then they bounce back on release.
  *
  * A press can sweep: slide from one item onto another and the press moves
  * with you, and releasing clicks whichever item is under your finger then
@@ -641,7 +611,6 @@ fun GlassFabMenuScope.GlassFabMenuItem(
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
     )
     val count = state.itemCount
-    val pressMerge = if (index >= 0) state.pressMerge(index + 1, count, expanded) else 0.dp
     val isTop = index == count - 1
     // Touch goes through the sweep below instead of clickable, so give
     // screen readers and switch access the click directly.
@@ -677,7 +646,7 @@ fun GlassFabMenuScope.GlassFabMenuItem(
                     group = group,
                     scale = 1f - shrink,
                     appearance = appearance,
-                    mergeRadius = maxOf(travelMergeRadius * travel, pressMerge),
+                    mergeRadius = travelMergeRadius * travel,
                 )
                 // After .glass, so it fades the content drawn on the glass.
                 .graphicsLayer { alpha = contentAlpha }
@@ -802,7 +771,6 @@ private fun GlassScope.GlassToggleFab(
     press: Animatable<Float, *>,
     shove: Animatable<Float, *>,
     heightDelta: Density.() -> Float,
-    pressMerge: () -> Dp,
     fabSize: GlassFabSize,
     colors: GlassFabMenuColors,
     tintAlpha: Float,
@@ -863,7 +831,6 @@ private fun GlassScope.GlassToggleFab(
                 tint = tint,
                 group = group,
                 appearance = appearance,
-                mergeRadius = pressMerge(),
             )
             .semantics {
                 contentDescription = "Toggle menu"

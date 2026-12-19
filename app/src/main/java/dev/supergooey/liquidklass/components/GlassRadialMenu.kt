@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.util.lerp
 import dev.supergooey.liquidklass.glass.GlassAppearance
+import dev.supergooey.liquidklass.glass.sizedFor
 import dev.supergooey.liquidklass.glass.GlassCorners
 import dev.supergooey.liquidklass.glass.GlassGroup
 import dev.supergooey.liquidklass.glass.GlassScope
@@ -140,13 +141,6 @@ object GlassRadialMenuDefaults {
     /** How much a shoved neighbor squishes, as a fraction of its size. */
     const val ShoveSquish = 0.1f
 
-    /**
-     * While the selected item is growing ahead of its neighbors giving way,
-     * it reaches this far to blob into them, then lets go once they've
-     * caught up.
-     */
-    val PressMergeRadius = 24.dp
-
     /** The neighbors giving way: softer than the selection, so they lag it, and bouncy. */
     val ShoveSpec: AnimationSpec<Float> = spring(dampingRatio = 0.45f, stiffness = 180f)
 
@@ -171,7 +165,11 @@ object GlassRadialMenuDefaults {
     /** How much the lifted content grows while the menu's open. */
     const val LiftScale = 1.18f
 
-    val Appearance = GlassAppearance()
+    /**
+     * Sized ([sizedFor]) for the smallest piece, the 44dp anchor: the items
+     * and anchor merge, so they share one appearance.
+     */
+    val Appearance = GlassAppearance().sizedFor(AnchorSize)
 
     /** Bouncy out; back in calm and fairly quick, slow enough to see the goo. */
     fun expansionSpec(expanding: Boolean): AnimationSpec<Float> = spring(
@@ -623,12 +621,11 @@ private fun GlassScope.RadialItem(
     val contentAlpha = (1f - collapse / d.ContentFadeEnd).coerceIn(0f, 1f) *
         (1f - dismiss / d.DismissContentFadeEnd).coerceIn(0f, 1f)
     // Out: swells mid-trip only, bridged to the lens while it travels,
-    // separate at both ends. Selected: blobs into the neighbors while it's
-    // growing ahead of them giving way. Dismissing, the reach goes with the
-    // size: a shape shrunk to nothing still bulks up the blob by its reach.
+    // separate at both ends. Selecting never merges it into its neighbors.
+    // Dismissing, the reach goes with the size: a shape shrunk to nothing
+    // still bulks up the blob by its reach.
     val travel = (4f * e * collapse).coerceIn(0f, 1f)
-    val lead = (selection - state.shoves[index].value).coerceAtLeast(0f)
-    val merge = maxOf(d.TravelMergeRadius * travel, d.PressMergeRadius * lead) * (1f - dismiss)
+    val merge = d.TravelMergeRadius * travel * (1f - dismiss)
 
     // The bounce may overshoot the growth a little; never below rest size.
     val size: Dp = d.ItemSize *

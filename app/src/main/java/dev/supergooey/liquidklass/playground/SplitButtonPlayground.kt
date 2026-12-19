@@ -47,7 +47,6 @@ fun SplitButtonPlayground() {
     var size by remember { mutableStateOf(GlassSplitButtonSize.Medium) }
     var style by remember { mutableStateOf(SplitStyle.Primary) }
     var gap by remember { mutableStateOf(GlassSplitButtonDefaults.Gap) }
-    var pressMerge by remember { mutableStateOf(GlassSplitButtonDefaults.PressMergeRadius) }
     var checkedSpeed by remember { mutableStateOf(Speed.MediumLow) }
     var checked by remember { mutableStateOf(false) }
 
@@ -61,7 +60,6 @@ fun SplitButtonPlayground() {
             ChipsControl("Size", GlassSplitButtonSize.entries, size, { it.label }) { size = it }
             ChipsControl("Style", SplitStyle.entries, style, { it.name }) { style = it }
             DpControl("Gap", gap, 0.dp..16.dp) { gap = it }
-            DpControl("Press merge", pressMerge, 0.dp..24.dp) { pressMerge = it }
             SpeedControl("Checked spring", checkedSpeed) { checkedSpeed = it }
         },
     ) { tweaks ->
@@ -74,7 +72,6 @@ fun SplitButtonPlayground() {
             border = if (style == SplitStyle.Outlined) GlassSplitButtonDefaults.outlinedBorder() else null,
             appearance = tweaks.appearance,
             gap = gap,
-            pressMergeRadius = pressMerge,
             tintAlpha = tweaks.tintAlpha,
             checkedStiffness = checkedSpeed.stiffness,
         ) {

@@ -65,7 +65,7 @@ fun FloatingToolbarPlayground() {
     ComponentPlayground(
         title = "Floating toolbar",
         hint = "Tap Home to tuck the FAB in and out.",
-        defaultAppearance = GlassFloatingToolbarDefaults.Appearance,
+        defaultAppearance = GlassFloatingToolbarDefaults.appearance(fabSize),
         defaultTintAlpha = GlassFloatingToolbarDefaults.TintAlpha,
         alignment = StageAlignment.Bottom,
         controls = {

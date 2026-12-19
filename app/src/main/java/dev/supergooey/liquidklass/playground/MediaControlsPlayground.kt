@@ -12,7 +12,6 @@ import dev.supergooey.liquidklass.components.GlassMediaControlsDefaults
 @Composable
 fun MediaControlsPlayground() {
     var role by remember { mutableStateOf(ColorRole.Primary) }
-    var pressMerge by remember { mutableStateOf(GlassMediaControlsDefaults.PressMergeRadius) }
     var travelMerge by remember { mutableStateOf(GlassMediaControlsDefaults.TravelMergeRadius) }
     var speed by remember { mutableStateOf(Speed.VeryLow) }
     var playing by remember { mutableStateOf(false) }
@@ -24,7 +23,6 @@ fun MediaControlsPlayground() {
         defaultTintAlpha = GlassMediaControlsDefaults.TintAlpha,
         controls = {
             RoleControl(role) { role = it }
-            DpControl("Press merge", pressMerge, 0.dp..48.dp) { pressMerge = it }
             DpControl("Travel merge", travelMerge, 0.dp..120.dp) { travelMerge = it }
             SpeedControl("Expansion spring", speed) { speed = it }
         },
@@ -44,7 +42,6 @@ fun MediaControlsPlayground() {
                 playingContentColor = colors.onAccent,
             ),
             appearance = tweaks.appearance,
-            pressMergeRadius = pressMerge,
             travelMergeRadius = travelMerge,
             tintAlpha = tweaks.tintAlpha,
             expansionStiffness = speed.stiffness,

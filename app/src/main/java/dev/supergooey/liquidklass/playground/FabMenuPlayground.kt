@@ -44,7 +44,6 @@ fun FabMenuPlayground() {
     var count by remember { mutableIntStateOf(3) }
     var role by remember { mutableStateOf(ColorRole.Primary) }
     var travelMerge by remember { mutableStateOf(GlassFabMenuDefaults.TravelMergeRadius) }
-    var pressMerge by remember { mutableStateOf(GlassFabMenuDefaults.PressMergeFactor) }
     var stagger by remember { mutableLongStateOf(GlassFabMenuDefaults.StaggerDelayMillis) }
     var speed by remember { mutableStateOf(Speed.VeryLow) }
     var expanded by remember { mutableStateOf(false) }
@@ -60,7 +59,6 @@ fun FabMenuPlayground() {
             ChipsControl("Items", (2..MenuItems.size).toList(), count, { it.toString() }) { count = it }
             RoleControl(role) { role = it }
             DpControl("Travel merge", travelMerge, 0.dp..120.dp) { travelMerge = it }
-            FloatControl("Press merge", pressMerge, 0f..4f, { "%.2f×".format(it) }) { pressMerge = it }
             FloatControl("Stagger", stagger.toFloat(), 0f..120f, { "${it.roundToInt()}ms" }) {
                 stagger = it.roundToInt().toLong()
             }
@@ -78,7 +76,6 @@ fun FabMenuPlayground() {
             fabSize = fabSize,
             appearance = tweaks.appearance,
             travelMergeRadius = travelMerge,
-            pressMergeFactor = pressMerge,
             tintAlpha = tweaks.tintAlpha,
             staggerDelayMillis = stagger,
             expansionStiffness = speed.stiffness,

@@ -49,10 +49,9 @@ something is happening:
 **Travel is the only merge to tune.** The Glass Comparison scene had sliders
 for a press merge and a resting merge too; both went. A resting merge breaks
 "crisp at rest", and the press reads well enough from the squish, growth and
-shove (§6) without blobbing. The toolbar has no press merge. The media
-controls and the FAB menu still carry their older press merge (a press
-blobbing while it squeezes a gap); leave it there, but don't add it to new
-components. Expose `travelMergeRadius` as a parameter.
+shove (§6) without blobbing. The last press merges (split button, media
+controls, FAB menu, radial menu selection) were removed on 2026-12-18; don't
+bring it back. Expose `travelMergeRadius` as a parameter.
 
 A resting component should read as distinct, tidy M3 shapes. The goo is a
 transition state, not a style.
@@ -269,7 +268,7 @@ How they change:
 | Widen delay | 60% of expand |
 | Content fade window | first 20% of collapse / last 20% of expand |
 | Travel merge | `TravelMergeRadius (60dp) * 4t(1-t)`, the only merge to tune |
-| Press / resting merge | None in new components (legacy press merge in media controls and FAB menu) |
+| Press / resting merge | None, in any component |
 | Press growth | `PressShape.Scale` (1.12×), uniform. FAB menu FAB from its top-end anchor; everything else from its center |
 | Neighbors | Squish along the layout axis and get pushed; height unchanged |
 | Pressed corner | `PressShape.corner(height)`: 8 / 12 / 16 / 20 / 24dp at 32 / 40 / 56 / 96 / 136dp, every corner |
