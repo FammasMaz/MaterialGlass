@@ -5,19 +5,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
-
-/** Theme seeds the scenes' palette buttons cycle through. */
-internal val ThemeSeeds = listOf(
-    Color(0xFF8E4EC6), // Lavender
-    Color(0xFF3F6FD8), // Blue
-    Color(0xFF1F9E94), // Teal
-    Color(0xFF4CAF50), // Green
-    Color(0xFFE0A030), // Amber
-    Color(0xFFD8467E), // Pink
-)
 
 /**
  * Dark status and nav bar icons on the light theme, light ones on the dark,

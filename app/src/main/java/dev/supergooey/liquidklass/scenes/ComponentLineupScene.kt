@@ -1,6 +1,5 @@
 package dev.supergooey.liquidklass.scenes
 
-import androidx.compose.animation.core.Spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,7 +34,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.IntOffset
@@ -54,24 +52,18 @@ import dev.supergooey.liquidklass.components.GlassSplitButton
 import dev.supergooey.liquidklass.components.GlassSplitButtonDefaults
 import dev.supergooey.liquidklass.components.GlassSplitButtonSize
 import dev.supergooey.liquidklass.glass.GlassScope
-import dev.supergooey.liquidklass.ui.theme.LiquidKlassTheme
+import dev.supergooey.liquidklass.playground.PlaygroundColors
+import dev.supergooey.liquidklass.playground.PlaygroundTheme
+import dev.supergooey.liquidklass.playground.SampleToolbarButtons
+import dev.supergooey.liquidklass.playground.Speed
 import kotlin.math.roundToInt
 
-/** M3's named spring stiffnesses, for the speed chips. */
-private enum class Speed(val label: String, val stiffness: Float) {
-    VeryLow("Very low", Spring.StiffnessVeryLow),
-    Low("Low", Spring.StiffnessLow),
-    MediumLow("Medium low", Spring.StiffnessMediumLow),
-    Medium("Medium", Spring.StiffnessMedium),
-}
-
-/** The blue from the seed swatches. */
-private val DefaultSeed = Color(0xFF4285F4)
-
-/** Everything the tweaks sheet sets. Merge radii in dp. */
+/**
+ * Everything the tweaks sheet sets, but the colors: those are the
+ * playground's ([PlaygroundColors]), shared with the component pages. Merge
+ * radii in dp.
+ */
 private data class Tweaks(
-    val dark: Boolean = true,
-    val seed: Color? = DefaultSeed,
     val travelMerge: Float = GlassFloatingToolbarDefaults.TravelMergeRadius.value,
     val speed: Speed = Speed.VeryLow,
     val recenter: Boolean = true,
@@ -101,11 +93,12 @@ private val BottomGap = 64.dp
  * the FAB, for comparing all three side by side. The FAB menu takes the
  * travel merge and speed tweaks. A tweaks sheet (hidden for now, see
  * [ShowTweaks]) sets the travel merge and speed, the toolbar's recentering,
- * and the theme; hidden, the defaults in [Tweaks] apply.
+ * and the theme; hidden, the defaults in [Tweaks] apply. The colors are the
+ * playground's, so a palette set on a component page carries over here.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ToolbarVsMediaScene() {
+fun ComponentLineupScene() {
     var out by remember { mutableStateOf(false) }
     var tweaks by remember { mutableStateOf(Tweaks()) }
 
@@ -117,7 +110,8 @@ fun ToolbarVsMediaScene() {
     val scaffoldState = rememberBottomSheetScaffoldState()
     var contentSize by remember { mutableStateOf(IntSize.Zero) }
 
-    LiquidKlassTheme(darkTheme = tweaks.dark, seedColor = tweaks.seed) {
+    SystemBarIcons(dark = PlaygroundColors.dark)
+    PlaygroundTheme {
         val content: @Composable () -> Unit = {
             GlassScope(modifier = Modifier.fillMaxSize()) {
                 Box(
@@ -211,8 +205,8 @@ fun ToolbarVsMediaScene() {
                         )
                         GlassFabMenuItem(
                             onClick = {
-                                val next = (Seeds.indexOf(tweaks.seed) + 1) % Seeds.size
-                                tweaks = tweaks.copy(seed = Seeds[next])
+                                val next = (Seeds.indexOf(PlaygroundColors.seed) + 1) % Seeds.size
+                                PlaygroundColors.seed = Seeds[next]
                             },
                             icon = { Icon(Icons.Filled.Palette, contentDescription = null) },
                             text = { Text("Theme color") },
@@ -279,8 +273,8 @@ private fun TweaksSheet(tweaks: Tweaks, onTweaksChange: (Tweaks) -> Unit) {
             .padding(start = 24.dp, end = 24.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        SwitchRow("Dark theme", tweaks.dark) { onTweaksChange(tweaks.copy(dark = it)) }
-        SeedSelector(seed = tweaks.seed, dark = tweaks.dark) { onTweaksChange(tweaks.copy(seed = it)) }
+        SwitchRow("Dark theme", PlaygroundColors.dark) { PlaygroundColors.dark = it }
+        SeedSelector(seed = PlaygroundColors.seed, dark = PlaygroundColors.dark) { PlaygroundColors.seed = it }
         MergeSlider("Travel merge", tweaks.travelMerge, 0f..80f) { onTweaksChange(tweaks.copy(travelMerge = it)) }
         SpeedRow(tweaks.speed) { onTweaksChange(tweaks.copy(speed = it)) }
         SwitchRow("Toolbar recenters", tweaks.recenter) { onTweaksChange(tweaks.copy(recenter = it)) }

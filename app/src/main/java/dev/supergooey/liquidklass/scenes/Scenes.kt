@@ -1,62 +1,120 @@
 package dev.supergooey.liquidklass.scenes
 
+import androidx.annotation.DrawableRes
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CallToAction
+import androidx.compose.material.icons.rounded.Dashboard
+import androidx.compose.material.icons.rounded.DonutLarge
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SmartButton
+import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.ViewWeek
 import androidx.compose.runtime.Composable
-import dev.supergooey.liquidklass.reel.SizzleReelScene
+import androidx.compose.ui.graphics.vector.ImageVector
+import dev.supergooey.liquidklass.R
+import dev.supergooey.liquidklass.playground.ButtonGroupPlayground
+import dev.supergooey.liquidklass.playground.FabMenuPlayground
+import dev.supergooey.liquidklass.playground.FloatingToolbarPlayground
+import dev.supergooey.liquidklass.playground.IconButtonPlayground
+import dev.supergooey.liquidklass.playground.MediaControlsPlayground
+import dev.supergooey.liquidklass.playground.RadialMenuPlayground
+import dev.supergooey.liquidklass.playground.SplitButtonPlayground
 
-/** The landing screen's groups, in the order they're listed. */
-enum class SceneSection(val title: String) {
-    Showcase("Showcase"),
-    Prototypes("Prototypes"),
-    GlassComparison("Glass Comparison"),
-}
-
-/** Every scene reachable from the landing screen. Add new ones here. */
-enum class Scene(
+/** A prototype: a whole screen built from the glass components, in an app's clothes. */
+enum class Prototype(
     val title: String,
     val description: String,
-    val section: SceneSection,
+    @DrawableRes val art: Int,
     val content: @Composable () -> Unit,
 ) {
-    SizzleReel(
-        title = "Sizzle Reel",
-        description = "From flat M3 Expressive to glass, scripted on the real components.",
-        section = SceneSection.Showcase,
-        content = { SizzleReelScene() },
-    ),
     Pinboard(
         title = "Pinboard",
-        description = "Photo grid with a glass toolbar; long-press a pin for the radial menu.",
-        section = SceneSection.Prototypes,
+        description = "Glass toolbar; long-press a pin for the radial menu.",
+        art = R.drawable.luffy,
         content = { PinboardScene() },
-    ),
-    PodcastLibrary(
-        title = "Podcast Library",
-        description = "Podcast grid that opens into Now Playing.",
-        section = SceneSection.Prototypes,
-        content = { PodcastLibraryScene() },
     ),
     Photos(
         title = "Photos",
         description = "Photo grid under a glass split button.",
-        section = SceneSection.Prototypes,
+        art = R.drawable.album_golden,
         content = { PhotosScene() },
     ),
     MediaPlayer(
         title = "Media Player",
         description = "Glass media controls over a looping video.",
-        section = SceneSection.Prototypes,
+        art = R.drawable.album_petunia,
         content = { MediaPlayerScene() },
     ),
-    FloatingToolbar(
-        title = "Floating Toolbar",
-        description = "Glass toolbar that tucks in its FAB on scroll.",
-        section = SceneSection.Prototypes,
-        content = { FloatingToolbarScene() },
-    ),
-    ToolbarVsMedia(
-        title = "Components",
-        description = "Every glass component on one toggle, with tweaks.",
-        section = SceneSection.GlassComparison,
-        content = { ToolbarVsMediaScene() },
+    NowPlaying(
+        title = "Now Playing",
+        description = "A podcast player over its own art.",
+        art = R.drawable.dragonite,
+        content = { NowPlayingScene() },
     ),
 }
+
+/** A component page: one glass component, or all of them, with tweaks. */
+enum class ComponentPage(
+    val title: String,
+    val description: String,
+    val icon: ImageVector,
+    val content: @Composable () -> Unit,
+) {
+    Lineup(
+        title = "All components",
+        description = "Every component on one toggle, side by side.",
+        icon = Icons.Rounded.Dashboard,
+        content = { ComponentLineupScene() },
+    ),
+    SplitButton(
+        title = "Split button",
+        description = "Icon and label, in every size and style.",
+        icon = Icons.Rounded.SmartButton,
+        content = { SplitButtonPlayground() },
+    ),
+    ButtonGroup(
+        title = "Button group",
+        description = "Connected toggles, single or multi select.",
+        icon = Icons.Rounded.ViewWeek,
+        content = { ButtonGroupPlayground() },
+    ),
+    IconButton(
+        title = "Icon button",
+        description = "Sizes and widths.",
+        icon = Icons.Rounded.TouchApp,
+        content = { IconButtonPlayground() },
+    ),
+    FabMenu(
+        title = "FAB menu",
+        description = "Items bead out of the FAB.",
+        icon = Icons.Rounded.Add,
+        content = { FabMenuPlayground() },
+    ),
+    FloatingToolbar(
+        title = "Floating toolbar",
+        description = "A pill that tucks its FAB in and out.",
+        icon = Icons.Rounded.CallToAction,
+        content = { FloatingToolbarPlayground() },
+    ),
+    MediaControls(
+        title = "Media controls",
+        description = "Play shoots out replay and forward.",
+        icon = Icons.Rounded.PlayArrow,
+        content = { MediaControlsPlayground() },
+    ),
+    RadialMenu(
+        title = "Radial menu",
+        description = "Long-press menu that fans out under the finger.",
+        icon = Icons.Rounded.DonutLarge,
+        content = { RadialMenuPlayground() },
+    ),
+}
+
+/**
+ * The prototype or component page with this enum name. The landing screen
+ * opens them by name, and so does `adb shell am start ... --es scene <name>`.
+ */
+fun sceneContent(name: String): (@Composable () -> Unit)? =
+    Prototype.entries.firstOrNull { it.name == name }?.content
+        ?: ComponentPage.entries.firstOrNull { it.name == name }?.content

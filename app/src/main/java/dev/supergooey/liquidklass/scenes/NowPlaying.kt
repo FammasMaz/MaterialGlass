@@ -1,5 +1,8 @@
 package dev.supergooey.liquidklass.scenes
 
+import android.content.res.Resources
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Spring
@@ -34,6 +37,10 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.MutableState
@@ -53,12 +60,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.blur.BlurRadiusSpec
 import androidx.compose.ui.graphics.blur.BlurStop
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -78,10 +82,11 @@ import dev.supergooey.liquidklass.components.GlassSplitButtonDefaults
 import dev.supergooey.liquidklass.components.GlassSplitButtonSize
 import dev.supergooey.liquidklass.glass.GlassAppearance
 import dev.supergooey.liquidklass.glass.GlassScope
-import dev.supergooey.liquidklass.glass.glassShrink
+import dev.supergooey.liquidklass.ui.theme.LiquidKlassTheme
+import com.materialkolor.ktx.themeColor
 import kotlinx.coroutines.delay
 
-internal data class Episode(
+private data class Episode(
     val show: String,
     val title: String,
     val number: Int,
@@ -92,24 +97,17 @@ internal data class Episode(
     val artAlignment: Alignment = Alignment.Center,
 )
 
-// Art for this prototype only (Pokémon, One Piece and Yu-Gi-Oh! fan art).
-// Shows and episodes are made up.
-internal val DragoniteEpisode =
+// Art for this prototype only (Pokémon fan art). The show and episode are made up.
+private val DragoniteEpisode =
     Episode(
         "Tall Grass", "Dragonite Delivers the Mail", 149, "Dec 14", minutes(47, 9), R.drawable.dragonite,
         artAlignment = Alignment.BottomCenter,
     )
-internal val ZoroEpisode =
-    Episode("Three Sword Style", "Lost on the Way to Wano", 108, "Dec 13", minutes(58, 21), R.drawable.zoro)
 
-/**
- * The theme's seed: the palette menu's blue, picked on the phone. Fixed
- * rather than taken from the art, which also flashed the default blue for a
- * few seconds while it worked the color out.
- */
-internal val PodcastSeedColor = Color(0xFF3F6FD8)
+/** The theme's seed until the art's own is worked out: the palette menu's blue. */
+private val FallbackSeed = Color(0xFF3F6FD8)
 
-internal fun minutes(m: Int, s: Int) = (m * 60L + s) * 1000L
+private fun minutes(m: Int, s: Int) = (m * 60L + s) * 1000L
 
 private const val SkipMs = 10_000L
 private const val TickMs = 250L
@@ -172,49 +170,75 @@ private fun rememberPlayback(episode: Episode, initialPlaying: Boolean): Playbac
     return playback
 }
 
-/** Now Playing's pieces a host can ask the position of, via `onTargetPlaced`. */
-internal enum class NowPlayingTarget { Controls, Speed, Overflow }
-
 /**
- * Now Playing's content over [backdrop], sharp at the top and blurring
- * progressively into the episode, progress, media controls and speed group.
- * [backdrop] gets the height of the sharp part, where the text starts.
- *
- * Without [showTopBar], the host draws its own back and overflow buttons in
- * their place, e.g. a top bar that stays put through a transition.
- *
- * For a transition in from elsewhere, [glassScale] shrinks every glass piece
- * away about its own center ([glassShrink]), and [contentAlpha] fades the
- * text and progress. Both are read while drawing.
- *
- * For a scripted demo, [playing] and [speedIndex] drive playback in place of
- * taps, and [onTargetPlaced] reports where the controls, speed group and
- * overflow button are.
+ * A podcast's Now Playing screen: the episode's art fills the screen, sharp
+ * at the top and blurring progressively into the episode, wavy progress,
+ * glass media controls and speed group. The theme's seeded from the art
+ * (Material's quantizer and scorer, what Android runs on wallpapers); the
+ * overflow button toggles dark mode.
  */
 @Composable
-internal fun GlassScope.NowPlayingLayer(
+fun NowPlayingScene() {
+    var dark by remember { mutableStateOf(true) }
+    SystemBarIcons(dark = dark)
+    val episode = DragoniteEpisode
+    val seed = rememberArtSeed(episode.art)
+    LiquidKlassTheme(darkTheme = dark, seedColor = seed) {
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+            GlassScope(modifier = Modifier.fillMaxSize()) {
+                NowPlayingLayer(episode = episode, dark = dark, onDarkChange = { dark = it })
+            }
+        }
+    }
+}
+
+/**
+ * [art]'s theme color, worked out from a copy shrunk to about [ArtSeedSize]
+ * on its longest side: the full-size art takes seconds, the small copy a
+ * few milliseconds, so it's done before the first frame.
+ */
+@Composable
+private fun rememberArtSeed(@DrawableRes art: Int): Color {
+    val resources = LocalContext.current.resources
+    return remember(art) {
+        val bitmap = decodeSmall(resources, art) ?: return@remember FallbackSeed
+        bitmap.asImageBitmap().themeColor(fallback = FallbackSeed).also { bitmap.recycle() }
+    }
+}
+
+/** Longest side of the art copy the theme color is worked out from. */
+private const val ArtSeedSize = 128
+
+/** [art] decoded at a power-of-two fraction of its size, about [ArtSeedSize] on its longest side. */
+private fun decodeSmall(resources: Resources, @DrawableRes art: Int): Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeResource(resources, art, bounds)
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= ArtSeedSize) sample *= 2
+    val options = BitmapFactory.Options().apply {
+        inSampleSize = sample
+        inScaled = false
+    }
+    return BitmapFactory.decodeResource(resources, art, options)
+}
+
+/**
+ * Now Playing's content over the episode's [Backdrop], which gets the height
+ * of the sharp part, where the text starts.
+ */
+@Composable
+private fun GlassScope.NowPlayingLayer(
     episode: Episode,
     dark: Boolean,
     onDarkChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-    showTopBar: Boolean = true,
-    glassScale: () -> Float = { 1f },
-    contentAlpha: () -> Float = { 1f },
-    playing: Boolean? = null,
-    speedIndex: Int? = null,
-    onTargetPlaced: (NowPlayingTarget, LayoutCoordinates) -> Unit = { _, _ -> },
-    backdrop: @Composable (artHeight: Dp) -> Unit,
 ) {
-    val playback = rememberPlayback(episode, initialPlaying = playing ?: true)
-    // A scripted host (the sizzle reel) drives playback instead of taps.
-    if (playing != null) SideEffect { playback.playing = playing }
-    if (speedIndex != null) SideEffect { playback.speedIndex = speedIndex }
+    val playback = rememberPlayback(episode, initialPlaying = true)
     val density = LocalDensity.current
     // Where the text starts: the blur and wash ramp up into it.
     var artHeight by remember { mutableStateOf(0.dp) }
 
-    Box(modifier.fillMaxSize()) {
-        backdrop(artHeight)
+    Box(Modifier.fillMaxSize()) {
+        Backdrop(art = episode.art, alignment = episode.artAlignment, artHeight = artHeight)
 
         Column(Modifier.fillMaxSize()) {
             Box(
@@ -223,7 +247,7 @@ internal fun GlassScope.NowPlayingLayer(
                     .weight(1f)
                     .onSizeChanged { artHeight = with(density) { it.height.toDp() } },
             ) {
-                if (showTopBar) NowPlayingTopBar(dark, onDarkChange, glassScale, onTargetPlaced)
+                NowPlayingTopBar(dark, onDarkChange)
             }
 
             Column(
@@ -233,27 +257,13 @@ internal fun GlassScope.NowPlayingLayer(
                     .padding(start = ScreenMargin, end = ScreenMargin, bottom = 32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                // Glass ignores ancestor alpha, so the fade only reaches the
-                // text and progress; the glass shrinks on its own.
-                Column(Modifier.graphicsLayer { alpha = contentAlpha() }) {
-                    EpisodeHeader(episode)
-                    Spacer(Modifier.height(16.dp))
-                    PlaybackProgress(playback)
-                }
+                EpisodeHeader(episode)
+                Spacer(Modifier.height(16.dp))
+                PlaybackProgress(playback)
                 Spacer(Modifier.height(20.dp))
-                NowPlayingControls(
-                    playback,
-                    Modifier
-                        .glassShrink(scale = glassScale)
-                        .onPlaced { onTargetPlaced(NowPlayingTarget.Controls, it) },
-                )
+                NowPlayingControls(playback)
                 Spacer(Modifier.height(24.dp))
-                SpeedGroup(
-                    playback,
-                    Modifier
-                        .glassShrink(scale = glassScale)
-                        .onPlaced { onTargetPlaced(NowPlayingTarget.Speed, it) },
-                )
+                SpeedGroup(playback)
             }
         }
     }
@@ -267,8 +277,6 @@ internal fun GlassScope.NowPlayingLayer(
 private fun GlassScope.NowPlayingTopBar(
     dark: Boolean,
     onDarkChange: (Boolean) -> Unit,
-    glassScale: () -> Float,
-    onTargetPlaced: (NowPlayingTarget, LayoutCoordinates) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
@@ -287,7 +295,6 @@ private fun GlassScope.NowPlayingTopBar(
             size = size,
             width = GlassIconButtonWidth.Wide,
             appearance = appearance,
-            modifier = Modifier.glassShrink(scale = glassScale),
         ) {
             Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
         }
@@ -296,9 +303,6 @@ private fun GlassScope.NowPlayingTopBar(
             size = size,
             width = GlassIconButtonWidth.Wide,
             appearance = appearance,
-            modifier = Modifier
-                .glassShrink(scale = glassScale)
-                .onPlaced { onTargetPlaced(NowPlayingTarget.Overflow, it) },
         ) {
             Icon(
                 Icons.Rounded.MoreVert,
@@ -368,17 +372,13 @@ private const val WashAlpha = 0.4f
  *
  * [MaxBlur] is half the old 64dp blur: soft enough for text, with enough
  * shape left for the glass controls to bend.
- *
- * [settle] scales the blur and wash, from none at 0 to full at 1, for art
- * that's still on its way in. Read while drawing.
  */
 @Composable
-internal fun Backdrop(
+private fun Backdrop(
     @DrawableRes art: Int,
     alignment: Alignment,
     artHeight: Dp,
     modifier: Modifier = Modifier.fillMaxSize(),
-    settle: () -> Float = { 1f },
 ) {
     val surface = MaterialTheme.colorScheme.surface
     Image(
@@ -388,15 +388,14 @@ internal fun Backdrop(
         alignment = alignment,
         modifier = modifier
             .blur {
-                val k = settle().coerceIn(0f, 1f)
                 val seam = (artHeight / size.height).coerceIn(0.2f, 0.9f)
                 blurRadiusSpec = BlurRadiusSpec.verticalGradient(
                     listOf(
                         BlurStop(0f, 0.dp),
                         BlurStop(seam - 0.15f, 0.dp),
-                        BlurStop(seam, MaxBlur * 0.6f * k),
-                        BlurStop(seam + 0.1f, MaxBlur * k),
-                        BlurStop(1f, MaxBlur * k),
+                        BlurStop(seam, MaxBlur * 0.6f),
+                        BlurStop(seam + 0.1f, MaxBlur),
+                        BlurStop(1f, MaxBlur),
                     ),
                 )
             }
@@ -410,7 +409,7 @@ internal fun Backdrop(
                 )
                 onDrawWithContent {
                     drawContent()
-                    drawRect(wash, alpha = settle().coerceIn(0f, 1f))
+                    drawRect(wash)
                 }
             },
     )

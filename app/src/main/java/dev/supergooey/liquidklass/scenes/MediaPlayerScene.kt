@@ -2,53 +2,18 @@ package dev.supergooey.liquidklass.scenes
 
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Wallpaper
-import androidx.compose.material3.BottomSheetScaffold
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -62,14 +27,8 @@ import dev.supergooey.liquidklass.components.GlassMediaControlsDefaults
 import dev.supergooey.liquidklass.glass.GlassScope
 import dev.supergooey.liquidklass.ui.theme.LiquidKlassTheme
 
-/** 1080p scenery clips from Mixkit's free stock video library. */
-private enum class Video(val label: String, val url: String) {
-    Waterfall("Waterfall", "https://assets.mixkit.co/videos/2213/2213-1080.mp4"),
-    Stream("Forest stream", "https://assets.mixkit.co/videos/529/529-1080.mp4"),
-    Waves("Waves", "https://assets.mixkit.co/videos/1164/1164-1080.mp4"),
-    Beach("Beach", "https://assets.mixkit.co/videos/1564/1564-1080.mp4"),
-    Flowers("Yellow flowers", "https://assets.mixkit.co/videos/1173/1173-1080.mp4"),
-}
+/** A 1080p clip of yellow flowers from Mixkit's free stock video library. */
+private const val VideoUrl = "https://assets.mixkit.co/videos/1173/1173-1080.mp4"
 
 private const val SeekIncrementMs = 10_000L
 
@@ -79,13 +38,12 @@ private val SceneAppearance = GlassMediaControlsDefaults.Appearance.copy(blurRad
 /**
  * A looping video on black, cropped (aspect ratio kept) into a full-width
  * box half the screen's height at its center, with the glass media controls
- * centered on it. The video renders into a TextureView, not a
- * SurfaceView, so it draws into the GlassScope's backdrop and the glass
- * refracts it. A SurfaceView would sit in its own window layer the glass
- * can't see.
+ * centered on it, in the wallpaper's colors. The video renders into a
+ * TextureView, not a SurfaceView, so it draws into the GlassScope's backdrop
+ * and the glass refracts it. A SurfaceView would sit in its own window layer
+ * the glass can't see.
  */
 @OptIn(UnstableApi::class)
-@kotlin.OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MediaPlayerScene() {
     val context = LocalContext.current
@@ -95,7 +53,7 @@ fun MediaPlayerScene() {
             .setSeekForwardIncrementMs(SeekIncrementMs)
             .build()
             .apply {
-                setMediaItem(MediaItem.fromUri(Video.Flowers.url))
+                setMediaItem(MediaItem.fromUri(VideoUrl))
                 repeatMode = Player.REPEAT_MODE_ONE
                 playWhenReady = true
                 prepare()
@@ -104,108 +62,38 @@ fun MediaPlayerScene() {
     DisposableEffect(player) { onDispose { player.release() } }
     val playPause = rememberPlayPauseButtonState(player)
 
-    var video by remember { mutableStateOf(Video.Flowers) }
-    var seed by remember { mutableStateOf<Color?>(null) }
-    val systemDark = isSystemInDarkTheme()
-    var dark by remember { mutableStateOf(systemDark) }
-
-    // Collapsed, only the drag handle peeks above the navigation bar. The
-    // sheet's content starts with a nav-bar-tall spacer, so what shows behind
-    // the bar is empty sheet, not the top of the content.
-    val navBarHeight = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    // The whole scene, sheet included, re-themes from the chosen seed.
-    LiquidKlassTheme(darkTheme = dark, seedColor = seed) {
-        BottomSheetScaffold(
-            sheetPeekHeight = DragHandleHeight + navBarHeight,
-            containerColor = Color.Black,
-            sheetContent = {
-                Spacer(Modifier.height(navBarHeight))
-                TweaksSheet(
-                    video = video,
-                    onVideoChange = {
-                        video = it
-                        player.setMediaItem(MediaItem.fromUri(it.url))
-                        player.prepare()
-                    },
-                    seed = seed,
-                    onSeedChange = { seed = it },
-                    dark = dark,
-                    onDarkChange = { dark = it },
-                )
-            },
+    LiquidKlassTheme {
+        GlassScope(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black),
         ) {
-            GlassScope(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black),
-            ) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    // The player: full width, half the screen's height, centered,
-                    // with the controls centered on it.
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .fillMaxWidth()
-                            .fillMaxHeight(0.5f),
-                    ) {
-                        ContentFrame(
-                            player = player,
-                            modifier = Modifier.fillMaxSize(),
-                            surfaceType = SURFACE_TYPE_TEXTURE_VIEW,
-                            contentScale = ContentScale.Crop,
-                        )
+            Box(modifier = Modifier.fillMaxSize()) {
+                // The player: full width, half the screen's height, centered,
+                // with the controls centered on it.
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .fillMaxWidth()
+                        .fillMaxHeight(0.5f),
+                ) {
+                    ContentFrame(
+                        player = player,
+                        modifier = Modifier.fillMaxSize(),
+                        surfaceType = SURFACE_TYPE_TEXTURE_VIEW,
+                        contentScale = ContentScale.Crop,
+                    )
 
-                        GlassMediaControls(
-                            playing = !playPause.showPlay,
-                            onPlayingChange = { playPause.onClick() },
-                            // No-ops for now, so pressing doesn't jump the video.
-                            onReplay = {},
-                            onForward = {},
-                            appearance = SceneAppearance,
-                            modifier = Modifier.align(Alignment.Center),
-                        )
-                    }
+                    GlassMediaControls(
+                        playing = !playPause.showPlay,
+                        onPlayingChange = { playPause.onClick() },
+                        // No-ops for now, so pressing doesn't jump the video.
+                        onReplay = {},
+                        onForward = {},
+                        appearance = SceneAppearance,
+                        modifier = Modifier.align(Alignment.Center),
+                    )
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TweaksSheet(
-    video: Video,
-    onVideoChange: (Video) -> Unit,
-    seed: Color?,
-    onSeedChange: (Color?) -> Unit,
-    dark: Boolean,
-    onDarkChange: (Boolean) -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(start = 24.dp, end = 24.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "Dark theme",
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f),
-            )
-            Switch(checked = dark, onCheckedChange = onDarkChange)
-        }
-        SeedSelector(seed = seed, dark = dark, onSeedChange = onSeedChange)
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Video.entries.forEach {
-                FilterChip(
-                    selected = it == video,
-                    onClick = { onVideoChange(it) },
-                    label = { Text(it.label) },
-                )
             }
         }
     }

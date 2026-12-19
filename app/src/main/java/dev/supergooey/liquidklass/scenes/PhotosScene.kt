@@ -59,9 +59,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -160,22 +158,12 @@ fun PhotosScene() {
     }
 }
 
-/** The seed the Photos scene starts on. */
-internal val PhotosStartSeed: Color? = Seeds[StartSeed]
-
-/** The grid index of November's header, the second month's. */
-internal val PhotosNovemberHeader: Int = Entries.indexOfFirst { it is GridEntry.Header && it.month == 1 }
-
 /** The month the grid's scrolled to, as [PhotosScreen]'s split button shows it. */
-internal fun LazyGridState.photosMonth(): Int = Entries.getOrNull(firstVisibleItemIndex)?.month ?: 0
+private fun LazyGridState.photosMonth(): Int = Entries.getOrNull(firstVisibleItemIndex)?.month ?: 0
 
-/**
- * The Photos screen in the current theme, its state hoisted so a host can
- * drive it (the scene, or the sizzle reel's scripted demo).
- * [onSplitButtonPlaced] reports where the split button is.
- */
+/** The Photos screen in the current theme, its state hoisted to the scene. */
 @Composable
-internal fun PhotosScreen(
+private fun PhotosScreen(
     selectedMonth: Int?,
     onSelectedMonthChange: (Int?) -> Unit,
     onFilterClick: () -> Unit,
@@ -183,7 +171,6 @@ internal fun PhotosScreen(
     dark: Boolean,
     modifier: Modifier = Modifier,
     gridState: LazyGridState = rememberLazyGridState(),
-    onSplitButtonPlaced: (LayoutCoordinates) -> Unit = {},
 ) {
     val month by remember(gridState) { derivedStateOf { gridState.photosMonth() } }
     val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -242,9 +229,7 @@ internal fun PhotosScreen(
                     trailingContentDescription = null,
                     trailingStateDescription = { if (it) "Month selected" else "Month not selected" },
                     trailingContent = { MonthLabel(month) },
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .onPlaced(onSplitButtonPlaced),
+                    modifier = Modifier.align(Alignment.Center),
                 ) {
                     Icon(Icons.Filled.FilterList, contentDescription = "Change theme color")
                 }

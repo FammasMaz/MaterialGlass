@@ -57,7 +57,7 @@ import dev.supergooey.liquidklass.ui.theme.LiquidKlassTheme
 import com.materialkolor.PaletteStyle
 
 /**
- * The scene's Material You seed: the blue from [ThemeSeeds]. In Expressive
+ * The scene's Material You seed: a blue picked on the phone. In Expressive
  * its tertiary comes out green, so the + is green against the blue toolbar.
  */
 private val PinboardSeed = Color(0xFF3F6FD8)
