@@ -3,10 +3,6 @@ package dev.supergooey.liquidklass.scenes
 import androidx.annotation.OptIn
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,9 +11,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,16 +35,18 @@ import androidx.media3.ui.compose.ContentFrame
 import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 import dev.supergooey.liquidklass.components.GlassButtonGroup
 import dev.supergooey.liquidklass.components.GlassButtonGroupDefaults
+import dev.supergooey.liquidklass.components.GlassIconButton
 import dev.supergooey.liquidklass.components.GlassSplitButtonDefaults
 import dev.supergooey.liquidklass.components.GlassSplitButtonSize
 import dev.supergooey.liquidklass.glass.GlassScope
 import dev.supergooey.liquidklass.ui.theme.LiquidKlassTheme
-import dev.supergooey.liquidklass.ui.theme.SeedBlue
+
+/** The "lens": a portrait 1080p clip of flowers against the sky, from Mixkit's free stock library. */
+private const val ViewfinderUrl = "https://assets.mixkit.co/videos/1186/1186-1080.mp4"
 
 /**
- * The zoom stops, and how far each one scales the viewfinder. The "lens"
- * is a 1080p stock clip already cropped to fill a portrait screen, so the
- * scales stay modest: much past 3× and it goes soft.
+ * The zoom stops, and how far each one scales the viewfinder. The clip is
+ * only 1080 wide, so the scales stay modest: much past 3× and it goes soft.
  */
 private val ZoomStops = listOf("0.5×" to 1f, "1×" to 1.35f, "2×" to 1.9f, "5×" to 2.8f)
 private const val StartZoom = 1
@@ -65,16 +61,16 @@ private const val SelectedMode = 1
 
 private val LabelShadow = Shadow(color = Color.Black.copy(alpha = 0.6f), blurRadius = 8f)
 
-private val ShutterSize = 76.dp
-private val ShutterRing = 4.dp
-private val ShutterGap = 6.dp
+private val ShutterSize = GlassSplitButtonSize.Large
+private val ShutterAppearance = GlassSplitButtonDefaults.appearance(ShutterSize).copy(blurRadius = 1.dp)
 
 /**
  * A camera's viewfinder: a looping video fills the screen as the live view,
- * with a glass zoom button group over it, above the mode labels and the
- * shutter. Picking a zoom stop scales the viewfinder on the same spatial
+ * with a glass zoom button group over it, above the mode labels and a
+ * glass shutter in tertiary. Picking a zoom stop scales the viewfinder on the same spatial
  * spring the group's selection rides, so the image under the glass moves
- * as the selection does. Dark, in Tonal spot off the app's blue.
+ * as the selection does. In the scenes' shared seed and mode
+ * ([SharedSceneTheme]), in Tonal spot.
  *
  * The video renders into a TextureView so it draws into the GlassScope's
  * backdrop and the glass refracts it.
@@ -82,16 +78,18 @@ private val ShutterGap = 6.dp
 @OptIn(UnstableApi::class)
 @Composable
 fun CameraScene() {
-    val player = rememberLoopingVideoPlayer()
+    val player = rememberLoopingVideoPlayer(ViewfinderUrl)
     var zoom by remember { mutableIntStateOf(StartZoom) }
     val scale by animateFloatAsState(
         targetValue = ZoomStops[zoom].second,
         animationSpec = GlassSplitButtonDefaults.MotionScheme.slowSpatialSpec(),
         label = "Zoom",
     )
-    SystemBarIcons(dark = true)
+    val dark = SharedSceneTheme.dark
+    SystemBarIcons(dark = dark)
+    val wallpaperSeed = rememberWallpaperSeed()
 
-    LiquidKlassTheme(darkTheme = true, seedColor = SeedBlue) {
+    LiquidKlassTheme(darkTheme = dark, seedColor = SharedSceneTheme.seed ?: wallpaperSeed) {
         GlassScope(
             modifier = Modifier
                 .fillMaxSize()
@@ -158,36 +156,17 @@ private fun ModeLabels() {
     }
 }
 
-/** A white ring around a white disc that dips while pressed. Takes no pictures. */
+/**
+ * A Large glass circle in tertiary, pressing like every glass piece. Takes
+ * no pictures.
+ */
 @Composable
-private fun Shutter() {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val press by animateFloatAsState(
-        targetValue = if (pressed) 0.85f else 1f,
-        animationSpec = GlassSplitButtonDefaults.MotionScheme.fastSpatialSpec(),
-        label = "Shutter",
-    )
-    Box(
-        modifier = Modifier
-            .size(ShutterSize)
-            .border(ShutterRing, Color.White, CircleShape)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                role = Role.Button,
-                onClick = {},
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(ShutterSize - (ShutterRing + ShutterGap) * 2)
-                .graphicsLayer {
-                    scaleX = press
-                    scaleY = press
-                }
-                .background(Color.White, CircleShape),
-        )
-    }
+private fun GlassScope.Shutter() {
+    GlassIconButton(
+        onClick = {},
+        size = ShutterSize,
+        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+        appearance = ShutterAppearance,
+    ) {}
 }

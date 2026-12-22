@@ -84,11 +84,7 @@ import dev.supergooey.liquidklass.components.PressSpring
 import dev.supergooey.liquidklass.glass.GlassCorners
 import dev.supergooey.liquidklass.glass.GlassScope
 import dev.supergooey.liquidklass.ui.theme.LiquidKlassTheme
-import dev.supergooey.liquidklass.ui.theme.SeedBlue
 import kotlin.math.roundToInt
-
-/** Starts on the app's blue; the filter button steps through the shared seed swatches from there. */
-private val StartSeed = Seeds.indexOf(SeedBlue)
 
 /** The bar matches the other prototypes' top bars: Small glass, 16dp in, 8dp under the status bar. */
 private val BarSize = GlassSplitButtonSize.Small
@@ -157,7 +153,8 @@ private val Entries: List<GridEntry> = buildList {
  * to clear.
  *
  * For judging the glass over different palettes, the filter button steps
- * through the theme's seed colors, "⋯" switches light and dark (it keeps
+ * the scenes' shared seed ([SharedSceneTheme]) to the next swatch, "⋯"
+ * switches the shared light and dark (it keeps
  * Photos' overflow icon, to look the part), and the FAB menu picks how the
  * scheme is built from the seed (its palette style). Picking a style keeps
  * the menu open, so the colors change under its glass; the current style
@@ -166,22 +163,24 @@ private val Entries: List<GridEntry> = buildList {
 @Composable
 fun PhotosScene() {
     var selectedMonth by remember { mutableStateOf<Int?>(null) }
-    var dark by remember { mutableStateOf(false) }
-    var seedIndex by remember { mutableIntStateOf(StartSeed) }
+    val dark = SharedSceneTheme.dark
     var paletteStyle by remember { mutableStateOf(PaletteStyle.TonalSpot) }
     SystemBarIcons(dark = dark)
     // The wallpaper swatch seeds from the wallpaper's primary, so cycling
     // onto or off it animates like any other seed and keeps the scroll.
     val wallpaperSeed = rememberWallpaperSeed()
 
-    LiquidKlassTheme(darkTheme = dark, seedColor = Seeds[seedIndex] ?: wallpaperSeed, paletteStyle = paletteStyle) {
+    LiquidKlassTheme(darkTheme = dark, seedColor = SharedSceneTheme.seed ?: wallpaperSeed, paletteStyle = paletteStyle) {
         PhotosScreen(
             selectedMonth = selectedMonth,
             onSelectedMonthChange = { selectedMonth = it },
             paletteStyle = paletteStyle,
             onPaletteStyleChange = { paletteStyle = it },
-            onFilterClick = { seedIndex = (seedIndex + 1) % Seeds.size },
-            onOverflowClick = { dark = !dark },
+            onFilterClick = {
+                val next = (Seeds.indexOf(SharedSceneTheme.seed) + 1) % Seeds.size
+                SharedSceneTheme.seed = Seeds[next]
+            },
+            onOverflowClick = { SharedSceneTheme.dark = !dark },
             dark = dark,
         )
     }

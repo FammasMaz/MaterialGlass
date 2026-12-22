@@ -83,7 +83,8 @@ private val ThumbTrackGap = 6.dp
  * the bottom controls' room, with the glass media controls centered on it and glass back and
  * overflow buttons along its top; the overflow switches light and dark.
  * Below it, a wavy seek bar with its times, and the theme's seed
- * swatches (the wallpaper's first). The video renders into a
+ * swatches (the wallpaper's first). The seed and mode are the scenes' shared
+ * ones ([SharedSceneTheme]). The video renders into a
  * TextureView, not a SurfaceView, so it draws into the GlassScope's
  * backdrop and the glass refracts it. A SurfaceView would sit in its own
  * window layer the glass can't see.
@@ -106,8 +107,8 @@ fun MediaPlayerScene() {
         }
     }
 
-    var dark by remember { mutableStateOf(true) }
-    var seed by remember { mutableStateOf<Color?>(null) }
+    val dark = SharedSceneTheme.dark
+    val seed = SharedSceneTheme.seed
     SystemBarIcons(dark = dark)
     // The wallpaper swatch seeds from the wallpaper's primary, so switching
     // onto or off it animates like any other seed.
@@ -148,7 +149,7 @@ fun MediaPlayerScene() {
                     )
                     TopBar(
                         dark = dark,
-                        onDarkChange = { dark = it },
+                        onDarkChange = { SharedSceneTheme.dark = it },
                         modifier = Modifier.align(Alignment.TopCenter),
                     )
                 }
@@ -169,7 +170,7 @@ fun MediaPlayerScene() {
                         durationMs = durationMs,
                         playing = playing,
                     )
-                    SeedSelector(seed = seed, dark = dark, onSeedChange = { seed = it })
+                    SeedSelector(seed = seed, dark = dark, onSeedChange = { SharedSceneTheme.seed = it })
                 }
             }
         }

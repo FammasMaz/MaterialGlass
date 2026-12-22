@@ -37,16 +37,20 @@ import dev.supergooey.liquidklass.ui.theme.SeedBlue
 
 // Shared bits of the scenes' tweaks sheets.
 
+internal val SeedGreen = Color(0xFF4CAF50)
+internal val SeedPurple = Color(0xFF7E57C2)
+internal val SeedPink = Color(0xFFE91E63)
+
 /** Theme seed colors. Null uses the wallpaper's dynamic colors. */
 internal val Seeds: List<Color?> = listOf(
     null,
     SeedBlue,
     Color(0xFF009688), // teal
-    Color(0xFF4CAF50), // green
+    SeedGreen,
     Color(0xFFFFC107), // amber
     Color(0xFFFF7043), // coral
-    Color(0xFFE91E63), // pink
-    Color(0xFF7E57C2), // purple
+    SeedPink,
+    SeedPurple,
 )
 
 /** M3's default drag handle: 4dp tall with 22dp above and below. */

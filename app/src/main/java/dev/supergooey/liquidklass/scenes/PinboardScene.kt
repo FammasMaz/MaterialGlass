@@ -54,13 +54,6 @@ import dev.supergooey.liquidklass.components.GlassRadialMenuState
 import dev.supergooey.liquidklass.components.glassRadialMenuSource
 import dev.supergooey.liquidklass.glass.GlassScope
 import dev.supergooey.liquidklass.ui.theme.LiquidKlassTheme
-import dev.supergooey.liquidklass.ui.theme.SeedBlue
-
-/**
- * The scene's Material You seed: a blue picked on the phone, in Tonal spot
- * like the rest of the app.
- */
-private val PinboardSeed = SeedBlue
 
 /** Gap between tiles, and at the grid's sides. */
 private val TileGap = 4.dp
@@ -76,16 +69,18 @@ private const val DarkModeFadeMillis = 400
  * A Pinterest-style feed: a grid of uniform rounded photo tiles with the
  * glass floating toolbar at the bottom. Long-pressing a pin lifts it over a
  * scrim and opens a glass radial menu under the finger, while the toolbar
- * slides out of the way. In the blue Material You seed theme (Tonal spot),
- * starting light; the + toggles dark mode.
+ * slides out of the way. In the scenes' shared seed and mode
+ * ([SharedSceneTheme], green and light to begin with), in Tonal spot; the +
+ * toggles dark mode.
  */
 @Composable
 fun PinboardScene() {
-    var dark by remember { mutableStateOf(false) }
+    val dark = SharedSceneTheme.dark
     SystemBarIcons(dark = dark)
-    LiquidKlassTheme(darkTheme = dark, seedColor = PinboardSeed) {
+    val wallpaperSeed = rememberWallpaperSeed()
+    LiquidKlassTheme(darkTheme = dark, seedColor = SharedSceneTheme.seed ?: wallpaperSeed) {
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
-            Pinboard(dark = dark, onToggleDark = { dark = !dark })
+            Pinboard(dark = dark, onToggleDark = { SharedSceneTheme.dark = !dark })
         }
     }
 }
