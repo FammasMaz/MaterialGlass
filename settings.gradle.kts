@@ -19,5 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "LiquidKlass"
+rootProject.name = "MaterialGlass"
 include(":app")
