@@ -46,6 +46,12 @@ enum class Prototype(
         art = R.drawable.album_petunia,
         content = { MediaPlayerScene() },
     ),
+    Camera(
+        title = "Camera",
+        description = "A viewfinder zoomed with a glass button group.",
+        art = R.drawable.album_peaks,
+        content = { CameraScene() },
+    ),
 }
 
 /** A component page: one glass component, or all of them, with tweaks. */

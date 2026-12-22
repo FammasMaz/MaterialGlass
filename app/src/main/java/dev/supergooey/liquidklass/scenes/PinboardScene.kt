@@ -55,11 +55,10 @@ import dev.supergooey.liquidklass.components.glassRadialMenuSource
 import dev.supergooey.liquidklass.glass.GlassScope
 import dev.supergooey.liquidklass.ui.theme.LiquidKlassTheme
 import dev.supergooey.liquidklass.ui.theme.SeedBlue
-import com.materialkolor.PaletteStyle
 
 /**
- * The scene's Material You seed: a blue picked on the phone. In Expressive
- * its tertiary comes out green, so the + is green against the blue toolbar.
+ * The scene's Material You seed: a blue picked on the phone, in Tonal spot
+ * like the rest of the app.
  */
 private val PinboardSeed = SeedBlue
 
@@ -77,15 +76,14 @@ private const val DarkModeFadeMillis = 400
  * A Pinterest-style feed: a grid of uniform rounded photo tiles with the
  * glass floating toolbar at the bottom. Long-pressing a pin lifts it over a
  * scrim and opens a glass radial menu under the finger, while the toolbar
- * slides out of the way. In the blue Material You seed theme (Expressive
- * style), starting light; the + toggles dark mode.
+ * slides out of the way. In the blue Material You seed theme (Tonal spot),
+ * starting light; the + toggles dark mode.
  */
 @Composable
 fun PinboardScene() {
     var dark by remember { mutableStateOf(false) }
     SystemBarIcons(dark = dark)
-    // Expressive, so the tertiary + stands well apart from the primary toolbar.
-    LiquidKlassTheme(darkTheme = dark, seedColor = PinboardSeed, paletteStyle = PaletteStyle.Expressive) {
+    LiquidKlassTheme(darkTheme = dark, seedColor = PinboardSeed) {
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
             Pinboard(dark = dark, onToggleDark = { dark = !dark })
         }

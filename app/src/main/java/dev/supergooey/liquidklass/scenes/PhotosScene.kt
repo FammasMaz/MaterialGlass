@@ -41,12 +41,9 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Contrast
-import androidx.compose.material.icons.rounded.Looks
 import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Spa
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
@@ -113,13 +110,10 @@ private val FilterPadding = PaddingValues(horizontal = 14.dp)
 /** The month label: M3's Small leading padding, as the label side of a split button. */
 private val MonthPadding = PaddingValues(horizontal = BarSize.leadingStartPadding)
 
-/** The FAB menu's palette styles, nearest the FAB first (M3 allows six items). */
+/** The FAB menu's palette styles, nearest the FAB first: three that look far apart. */
 private val PaletteStyles: List<Triple<PaletteStyle, ImageVector, String>> = listOf(
     Triple(PaletteStyle.TonalSpot, Icons.Rounded.Palette, "Tonal spot"),
-    Triple(PaletteStyle.Vibrant, Icons.Rounded.Bolt, "Vibrant"),
     Triple(PaletteStyle.Expressive, Icons.Rounded.AutoAwesome, "Expressive"),
-    Triple(PaletteStyle.Rainbow, Icons.Rounded.Looks, "Rainbow"),
-    Triple(PaletteStyle.FruitSalad, Icons.Rounded.Spa, "Fruit salad"),
     Triple(PaletteStyle.Monochrome, Icons.Rounded.Contrast, "Monochrome"),
 )
 

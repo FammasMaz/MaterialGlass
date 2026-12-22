@@ -31,7 +31,6 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -47,13 +46,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.C
-import androidx.media3.common.MediaItem
-import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
@@ -68,11 +64,6 @@ import dev.supergooey.liquidklass.components.GlassSplitButtonDefaults
 import dev.supergooey.liquidklass.components.GlassSplitButtonSize
 import dev.supergooey.liquidklass.glass.GlassScope
 import dev.supergooey.liquidklass.ui.theme.LiquidKlassTheme
-
-/** A 1080p clip of sunlit branches from Mixkit's free stock video library. */
-private const val VideoUrl = "https://assets.mixkit.co/videos/1173/1173-1080.mp4"
-
-private const val SeekIncrementMs = 10_000L
 
 /** This scene's glass: sharper than the default. */
 private val GlassBlur = 1.dp
@@ -100,20 +91,7 @@ private val ThumbTrackGap = 6.dp
 @OptIn(UnstableApi::class)
 @Composable
 fun MediaPlayerScene() {
-    val context = LocalContext.current
-    val player = remember {
-        ExoPlayer.Builder(context)
-            .setSeekBackIncrementMs(SeekIncrementMs)
-            .setSeekForwardIncrementMs(SeekIncrementMs)
-            .build()
-            .apply {
-                setMediaItem(MediaItem.fromUri(VideoUrl))
-                repeatMode = Player.REPEAT_MODE_ONE
-                playWhenReady = true
-                prepare()
-            }
-    }
-    DisposableEffect(player) { onDispose { player.release() } }
+    val player = rememberLoopingVideoPlayer()
     val playPause = rememberPlayPauseButtonState(player)
     val playing = !playPause.showPlay
 
