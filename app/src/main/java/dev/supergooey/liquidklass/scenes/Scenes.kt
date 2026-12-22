@@ -36,21 +36,15 @@ enum class Prototype(
     ),
     Photos(
         title = "Photos",
-        description = "Photo grid under a glass split button.",
+        description = "Photo grid; the glass FAB menu swaps palette styles.",
         art = R.drawable.album_golden,
         content = { PhotosScene() },
     ),
     MediaPlayer(
         title = "Media Player",
-        description = "Glass media controls over a looping video.",
+        description = "Glass media controls over a looping video, with a wavy seek bar.",
         art = R.drawable.album_petunia,
         content = { MediaPlayerScene() },
-    ),
-    NowPlaying(
-        title = "Now Playing",
-        description = "A podcast player over its own art.",
-        art = R.drawable.dragonite,
-        content = { NowPlayingScene() },
     ),
 }
 

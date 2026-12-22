@@ -21,7 +21,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             LiquidKlassTheme {
-                // `adb shell am start ... --es scene NowPlaying` opens straight
+                // `adb shell am start ... --es scene Photos` opens straight
                 // into a prototype or component page (by its enum name),
                 // skipping the landing screen.
                 var current by rememberSaveable {

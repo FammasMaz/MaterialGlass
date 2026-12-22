@@ -40,6 +40,13 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Contrast
+import androidx.compose.material.icons.rounded.Looks
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Spa
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
@@ -57,6 +64,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
@@ -65,7 +73,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import coil3.compose.AsyncImage
+import com.materialkolor.PaletteStyle
 import dev.supergooey.liquidklass.R
+import dev.supergooey.liquidklass.components.GlassFabMenu
+import dev.supergooey.liquidklass.components.GlassFabMenuItem
 import dev.supergooey.liquidklass.components.GlassIconButton
 import dev.supergooey.liquidklass.components.GlassIconButtonWidth
 import dev.supergooey.liquidklass.components.GlassSplitButton
@@ -101,6 +112,16 @@ private val FilterPadding = PaddingValues(horizontal = 14.dp)
 
 /** The month label: M3's Small leading padding, as the label side of a split button. */
 private val MonthPadding = PaddingValues(horizontal = BarSize.leadingStartPadding)
+
+/** The FAB menu's palette styles, nearest the FAB first (M3 allows six items). */
+private val PaletteStyles: List<Triple<PaletteStyle, ImageVector, String>> = listOf(
+    Triple(PaletteStyle.TonalSpot, Icons.Rounded.Palette, "Tonal spot"),
+    Triple(PaletteStyle.Vibrant, Icons.Rounded.Bolt, "Vibrant"),
+    Triple(PaletteStyle.Expressive, Icons.Rounded.AutoAwesome, "Expressive"),
+    Triple(PaletteStyle.Rainbow, Icons.Rounded.Looks, "Rainbow"),
+    Triple(PaletteStyle.FruitSalad, Icons.Rounded.Spa, "Fruit salad"),
+    Triple(PaletteStyle.Monochrome, Icons.Rounded.Contrast, "Monochrome"),
+)
 
 // Photos from Lorem Picsum (Unsplash license), shared with the music library.
 private val Photos = listOf(
@@ -142,23 +163,29 @@ private val Entries: List<GridEntry> = buildList {
  * to clear.
  *
  * For judging the glass over different palettes, the filter button steps
- * through the theme's seed colors, and "⋯" switches light and dark (it keeps
- * Photos' overflow icon, to look the part).
+ * through the theme's seed colors, "⋯" switches light and dark (it keeps
+ * Photos' overflow icon, to look the part), and the FAB menu picks how the
+ * scheme is built from the seed (its palette style). Picking a style keeps
+ * the menu open, so the colors change under its glass; the current style
+ * wears a check.
  */
 @Composable
 fun PhotosScene() {
     var selectedMonth by remember { mutableStateOf<Int?>(null) }
     var dark by remember { mutableStateOf(false) }
     var seedIndex by remember { mutableIntStateOf(StartSeed) }
+    var paletteStyle by remember { mutableStateOf(PaletteStyle.TonalSpot) }
     SystemBarIcons(dark = dark)
     // The wallpaper swatch seeds from the wallpaper's primary, so cycling
     // onto or off it animates like any other seed and keeps the scroll.
     val wallpaperSeed = rememberWallpaperSeed()
 
-    LiquidKlassTheme(darkTheme = dark, seedColor = Seeds[seedIndex] ?: wallpaperSeed) {
+    LiquidKlassTheme(darkTheme = dark, seedColor = Seeds[seedIndex] ?: wallpaperSeed, paletteStyle = paletteStyle) {
         PhotosScreen(
             selectedMonth = selectedMonth,
             onSelectedMonthChange = { selectedMonth = it },
+            paletteStyle = paletteStyle,
+            onPaletteStyleChange = { paletteStyle = it },
             onFilterClick = { seedIndex = (seedIndex + 1) % Seeds.size },
             onOverflowClick = { dark = !dark },
             dark = dark,
@@ -174,6 +201,8 @@ private fun LazyGridState.photosMonth(): Int = Entries.getOrNull(firstVisibleIte
 private fun PhotosScreen(
     selectedMonth: Int?,
     onSelectedMonthChange: (Int?) -> Unit,
+    paletteStyle: PaletteStyle,
+    onPaletteStyleChange: (PaletteStyle) -> Unit,
     onFilterClick: () -> Unit,
     onOverflowClick: () -> Unit,
     dark: Boolean,
@@ -181,6 +210,7 @@ private fun PhotosScreen(
     gridState: LazyGridState = rememberLazyGridState(),
 ) {
     val month by remember(gridState) { derivedStateOf { gridState.photosMonth() } }
+    var menuExpanded by remember { mutableStateOf(false) }
     val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
@@ -253,6 +283,27 @@ private fun PhotosScreen(
                     modifier = Modifier.align(Alignment.CenterEnd),
                 ) {
                     Icon(Icons.Filled.MoreHoriz, contentDescription = if (dark) "Light mode" else "Dark mode")
+                }
+            }
+
+            GlassFabMenu(
+                expanded = menuExpanded,
+                onExpandedChange = { menuExpanded = it },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = BarMargin, bottom = navBar + BarMargin),
+            ) {
+                PaletteStyles.forEach { (style, icon, label) ->
+                    GlassFabMenuItem(
+                        onClick = { onPaletteStyleChange(style) },
+                        icon = {
+                            Icon(
+                                if (style == paletteStyle) Icons.Rounded.Check else icon,
+                                contentDescription = null,
+                            )
+                        },
+                        text = { Text(label) },
+                    )
                 }
             }
         }
