@@ -2,7 +2,7 @@
 
 m3eｘLG: a blending of these two design aesthetics to create a beautiful and playful set of components.
 
-https://github.com/user-attachments/assets/c7abe24f-317c-4dc2-88c8-3e9c557584b5
+https://github.com/user-attachments/assets/30398506-4ce3-492f-aa33-2f96a65cb558
 
 This is meant to be treated as an exploration, NOT a library. It's a great sample of what's possible but not necessarily what should be used
 
