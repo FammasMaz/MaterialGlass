@@ -95,6 +95,7 @@ Names: `Pinboard`, `Photos`, `MediaPlayer`, `Camera`, `Lineup`,
 - Google Sans Flex and IBM Plex Mono, both under the SIL Open Font License.
 - Stock video from [Mixkit](https://mixkit.co).
 - [Haze](https://github.com/chrisbanes/haze) was the reference for backdrop capture.
+- [Claude](https://claude.com/claude-code) helped carry out some of these ideas along the way.
 
 ## License
 
