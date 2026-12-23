@@ -73,8 +73,7 @@ and [docs/motion.md](docs/motion.md).
 
 ## Running it
 
-Requires Android 14 (API 34) or later. Glass is GPU-heavy, so try it on a
-real device rather than an emulator.
+Requires Android 14 (API 34) or later.
 
 ```sh
 ./gradlew :app:installDebug
