@@ -1,14 +1,12 @@
 # Material Glass
 
-Liquid glass for Material 3 Expressive, in Jetpack Compose. Material's
-shapes, color roles and spring motion, rendered as one refractive glass
-surface that gets gooey while it moves and goes crisp when it rests.
+m3eｘLG: a blending of these two design aesthetics to create a beautiful and playful set of components.
 
 <!-- Hero: a GIF of the "All components" lineup. -->
 
-An unofficial exploration, not a Google library. The app is a sample: four
-prototype screens built from the components, and a playground page per
-component to tune it live.
+This is meant to be treated as an exploration, NOT a library. It's a great sample of what's possible but not necessarily what should be used
+
+It comes with a sample app that has a few different scenes, as well as component sandboxes to tweak the appearance of glass or material 3.
 
 <!-- Prototypes: Pinboard, Photos, Media Player and Camera, side by side. -->
 
