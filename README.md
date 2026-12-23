@@ -62,15 +62,6 @@ GlassScope {
 
 ## How it works
 
-```mermaid
-flowchart LR
-    A[GlassScope content] -->|recorded as the backdrop| B[AGSL shader]
-    C["Modifier.glass shapes"] -->|positions, corners, tints| B
-    B --> D[Smooth-union SDF<br/>of every shape]
-    D --> E[Beveled height field]
-    E --> F[Refraction, chromatic aberration,<br/>tint and rim light]
-```
-
 `GlassScope` draws its content, then hands it to one AGSL `RuntimeShader`
 along with every glass shape in the scope. The shader merges the shapes
 into a single signed distance field, extrudes it into a beveled surface, and
