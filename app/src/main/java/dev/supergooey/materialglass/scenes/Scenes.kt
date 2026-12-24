@@ -52,6 +52,12 @@ enum class Prototype(
         art = R.drawable.album_peaks,
         content = { CameraScene() },
     ),
+    Chat(
+        title = "Chat",
+        description = "Glass over text: a menu, a sheet, and rows with a glass edge.",
+        art = R.drawable.album_balloon,
+        content = { ChatScene() },
+    ),
 }
 
 /** A component page: one glass component, or all of them, with tweaks. */
