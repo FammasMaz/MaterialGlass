@@ -1,5 +1,6 @@
 package dev.supergooey.materialglass.glass
 
+import android.os.Build
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -97,6 +98,8 @@ class GlassGroup(mergeRadius: Dp = 24.dp) {
  * Hosts glass: draws [content] as the backdrop, then every glass element
  * declared inside it (via [GlassScope.glass]) on top, refracting that backdrop.
  *
+ * Before Android 13 the pieces are solid instead, in the same shapes.
+ *
  * @param appearance the look of any glass that doesn't set its own.
  */
 @Composable
@@ -106,7 +109,12 @@ fun GlassScope(
     content: @Composable GlassScope.() -> Unit,
 ) {
     val scope = remember { GlassScopeImpl() }
-    Box(modifier = modifier.then(GlassScopeElement(scope, appearance, MaterialTheme.colorScheme.surface))) {
+    val host = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        modifier.then(GlassScopeElement(scope, appearance, MaterialTheme.colorScheme.surface))
+    } else {
+        modifier
+    }
+    Box(modifier = host) {
         ProvideGlassPage(scope) { scope.content() }
     }
 }

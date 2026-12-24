@@ -1,11 +1,17 @@
 package dev.supergooey.materialglass.glass
 
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.GlobalPositionAwareModifierNode
@@ -132,7 +138,39 @@ internal class GlassElementNode(
         scope.invalidate()
     }
 
+    /**
+     * Before Android 13 there are no runtime shaders to make glass with: a solid piece of the same
+     * shape and size, drawn in place, that presses and shrinks alike but does not merge.
+     */
+    private fun ContentDrawScope.drawSolid() {
+        val coordinates = coordinates?.takeIf { it.isAttached }
+        val shrink = if (coordinates == null) 1f else {
+            val root = coordinates.findRootCoordinates()
+            glassShrink(root, root.localPositionOf(coordinates, center)).scale
+        }
+        if (shrink <= 0f) return
+        val radii = corners.resolve(layoutDirection) { it.toPx() }
+        fun corner(radius: Float) = CornerRadius(radius.coerceIn(0f, size.minDimension / 2f))
+        val shape = Path().apply {
+            addRoundRect(
+                RoundRect(
+                    size.toRect(), corner(radii.topLeft), corner(radii.topRight), corner(radii.bottomRight), corner(radii.bottomLeft)
+                )
+            )
+        }
+        val color = if (tint.alpha > 0f) tint.copy(alpha = 1f) else Color.White.copy(alpha = 0.3f)
+        val pressed = scale
+        scale(shrink) {
+            scale(pressed) { drawPath(shape, color) }
+            this@drawSolid.drawContent()
+        }
+    }
+
     override fun ContentDrawScope.draw() {
+        if (!GlassSupported) {
+            drawSolid()
+            return
+        }
         if (scope.flat) {
             drawContent()
             return

@@ -13,8 +13,8 @@ android {
     }
 
     defaultConfig {
-        // Where runtime shaders start.
-        minSdk = 33
+        // Glass itself needs 33, where runtime shaders start. Below that its pieces are solid.
+        minSdk = 26
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11

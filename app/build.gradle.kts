@@ -14,7 +14,8 @@ android {
 
     defaultConfig {
         applicationId = "dev.supergooey.materialglass"
-        minSdk = 34
+        // Where the wallpaper's colors start.
+        minSdk = 31
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
