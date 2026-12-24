@@ -147,8 +147,8 @@ object GlassSplitButtonDefaults {
     val Appearance = GlassAppearance(
         bevelWidth = 12.dp,
         extrusion = 4.dp,
-        strength = 80f,
-        aberration = 16f,
+        strength = 30.dp,
+        aberration = 4.dp,
         blurRadius = 2.dp,
     )
 

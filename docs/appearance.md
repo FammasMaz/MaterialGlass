@@ -63,9 +63,9 @@ A component draws from **one Material color family**, primary by default:
 |---|---|---|
 | Bevel width | 20dp | How far in from the edge the surface curves |
 | Extrusion | 6dp | How tall the surface is; more bends the backdrop further |
-| Refraction strength | 100 | How strongly the bevel bends what's behind |
-| Chromatic aberration | 32 | Color fringing at the bevel |
-| Blur | 2dp | Softens the backdrop; drop to 1dp over video |
+| Refraction strength | 38dp | How strongly the bevel bends what's behind |
+| Chromatic aberration | 7dp | Color fringing at the bevel |
+| Blur | 3dp | Softens the backdrop; drop to 1dp over video |
 
 The bevel was tuned on 96dp pieces. On smaller pieces it's a bigger share of
 the shape and reads more warped, so scale it with the piece's height.

@@ -190,8 +190,8 @@ internal fun RuntimeShader.setGlassAppearanceUniforms(
 ) = with(density) {
     setFloatUniform("extrusion", appearance.extrusion.toPx())
     setFloatUniform("bevelWidth", appearance.bevelWidth.toPx())
-    setFloatUniform("strength", appearance.strength)
-    setFloatUniform("aberration", appearance.aberration)
+    setFloatUniform("strength", appearance.strength.toPx())
+    setFloatUniform("aberration", appearance.aberration.toPx())
     setFloatUniform("lightAngle", Math.toRadians(45.0).toFloat())
     setFloatUniform("fresnelPower", 1f)
     setFloatUniform("rimSharpness", 4f)
@@ -236,10 +236,10 @@ internal fun RuntimeShader.setGlassGeometryUniforms(shapes: List<GlassBounds>, o
 // sample (refraction, aberration, blur), in px. A surface's backdrop must
 // cover its shapes grown by this much to never sample past its own edge.
 internal fun glassSampleReach(
-    appearance: GlassAppearance,
+    bendPx: Float,
     mergeRadiusPx: Float,
     blurRadiusPx: Float,
-): Float = mergeRadiusPx + appearance.strength + appearance.aberration + blurRadiusPx
+): Float = mergeRadiusPx + bendPx + blurRadiusPx
 
 // Blurs the backdrop (unless blurRadiusPx is 0), then refracts it through the
 // glass shader. A platform RenderEffect (not Compose's) so a native backdrop

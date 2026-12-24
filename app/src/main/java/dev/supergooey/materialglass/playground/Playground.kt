@@ -381,12 +381,8 @@ private fun GlassControls(
     FloatControl("Tint", tweaks.tintAlpha, 0f..1f, { "${(it * 100).roundToInt()}%" }, onTintChange)
     DpControl("Bevel width", a.bevelWidth, 0.dp..40.dp) { onAppearanceChange(a.copy(bevelWidth = it)) }
     DpControl("Extrusion", a.extrusion, 0.dp..16.dp, decimals = 1) { onAppearanceChange(a.copy(extrusion = it)) }
-    FloatControl("Refraction", a.strength, 0f..200f, { it.roundToInt().toString() }) {
-        onAppearanceChange(a.copy(strength = it))
-    }
-    FloatControl("Chromatic aberration", a.aberration, 0f..64f, { "${it.roundToInt()}px" }) {
-        onAppearanceChange(a.copy(aberration = it))
-    }
+    DpControl("Refraction", a.strength, 0.dp..76.dp) { onAppearanceChange(a.copy(strength = it)) }
+    DpControl("Chromatic aberration", a.aberration, 0.dp..24.dp) { onAppearanceChange(a.copy(aberration = it)) }
     DpControl("Blur", a.blurRadius, 0.dp..8.dp, decimals = 1) { onAppearanceChange(a.copy(blurRadius = it)) }
 }
 
