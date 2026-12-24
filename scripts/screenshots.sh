@@ -33,6 +33,8 @@ print((l + r) // 2, (t + b) // 2)' "$1")
   settle
 }
 
+# A slow emulator says that its launcher stopped, over the pictures.
+adb shell settings put global hide_error_dialogs 1
 adb logcat -c
 for scene in Pinboard Photos MediaPlayer Camera Lineup SplitButton ButtonGroup IconButton FabMenu FloatingToolbar MediaControls RadialMenu; do
   open_scene $scene
