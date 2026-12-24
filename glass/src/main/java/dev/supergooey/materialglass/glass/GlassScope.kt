@@ -50,6 +50,8 @@ sealed interface GlassScope {
      * its [group], on top of the group's own [GlassGroup.mergeRadius]: two
      * neighbors blob within the larger of their radii. Animate it to make one
      * member reach for its neighbors, e.g. while pressed.
+     * @param wave a round shape with lobes instead of the rounded rect.
+     * @param glow light under a finger, from this node's top left. It spreads over the whole [group].
      */
     fun Modifier.glass(
         corners: GlassCorners,
@@ -58,6 +60,8 @@ sealed interface GlassScope {
         scale: Float = 1f,
         appearance: GlassAppearance? = null,
         mergeRadius: Dp = 0.dp,
+        wave: GlassWave? = null,
+        glow: GlassGlow? = null,
     ): Modifier
 
     /** [glass] with the same [cornerRadius] on every corner. */
@@ -68,7 +72,9 @@ sealed interface GlassScope {
         scale: Float = 1f,
         appearance: GlassAppearance? = null,
         mergeRadius: Dp = 0.dp,
-    ): Modifier = glass(GlassCorners(cornerRadius), tint, group, scale, appearance, mergeRadius)
+        wave: GlassWave? = null,
+        glow: GlassGlow? = null,
+    ): Modifier = glass(GlassCorners(cornerRadius), tint, group, scale, appearance, mergeRadius, wave, glow)
 }
 
 /**
@@ -131,6 +137,8 @@ internal class GlassScopeImpl : GlassScope {
         scale: Float,
         appearance: GlassAppearance?,
         mergeRadius: Dp,
+        wave: GlassWave?,
+        glow: GlassGlow?,
     ): Modifier =
-        this then GlassElement(this@GlassScopeImpl, corners, tint, group, scale, appearance, mergeRadius)
+        this then GlassElement(this@GlassScopeImpl, corners, tint, group, scale, appearance, mergeRadius, wave, glow)
 }

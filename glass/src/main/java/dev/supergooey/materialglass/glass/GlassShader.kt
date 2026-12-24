@@ -36,6 +36,11 @@ internal val GlassShaderSource = """
     uniform float4 tints[$MAX_GLASS_SHAPES];
     // How far each shape reaches to blob with its neighbors (see sceneSDF).
     uniform float mergeRadii[$MAX_GLASS_SHAPES];
+    // Round shapes with lobes (cookie, clover, flower): x = lobes, y = their depth as a share of
+    // the radius, z = rotation, w = how much of it shows (0 = the rounded rect).
+    uniform float4 waves[$MAX_GLASS_SHAPES];
+    // How much bigger than its circle each of those shapes is drawn.
+    uniform float fills[$MAX_GLASS_SHAPES];
 
     // Shared appearance.
     uniform float extrusion;
@@ -53,6 +58,9 @@ internal val GlassShaderSource = """
     // The thin dark line around the glass, and the shade inside its lower edge.
     uniform float edgeShade;
     uniform float edgeWidth;
+    // Light under a finger: x, y, strength.
+    uniform float3 glow;
+    uniform float glowRadius;
 
     const int MAX_GLASS = $MAX_GLASS_SHAPES;
     const float eps = 2.0;
@@ -70,6 +78,19 @@ internal val GlassShaderSource = """
         cornerRadius = clamp(cornerRadius, 0.0, min(halfSize.x, halfSize.y));
         float2 q = abs(p) - halfSize + cornerRadius;
         return -(length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - cornerRadius);
+    }
+
+    // sdRoundedRect, or a circle whose edge moves in and out `wave.x` times.
+    float sdShape(float2 p, float2 halfSize, float4 radii, float4 wave, float fill) {
+        float rect = sdRoundedRect(p, halfSize, radii);
+        if (wave.w <= 0.0) return rect;
+        float radius = min(halfSize.x, halfSize.y) * fill;
+        float angle = wave.x * (atan(p.y, p.x + 1e-4) - wave.z);
+        float edge = radius * (1.0 - wave.y + wave.y * cos(angle));
+        float r = length(p);
+        // Divided by its steepness, so the bevel stays as wide on a lobe's side as on its tip.
+        float slope = radius * wave.y * wave.x * sin(angle) / max(r, radius * 0.5);
+        return mix(rect, (edge - r) / sqrt(1.0 + slope * slope), wave.w);
     }
 
     float smoothUnion(float a, float b, float k) {
@@ -91,7 +112,7 @@ internal val GlassShaderSource = """
         float nearestMerge = 0.0;
         for (int i = 0; i < MAX_GLASS; i++) {
             if (i >= count) break;
-            float di = sdRoundedRect(point - centers[i], halfSizes[i], cornerRadii[i]);
+            float di = sdShape(point - centers[i], halfSizes[i], cornerRadii[i], waves[i], fills[i]);
             float merge = mergeRadii[i];
             d = smoothUnion(d, di, max(merge, nearestMerge));
             if (di > nearest) {
@@ -113,7 +134,7 @@ internal val GlassShaderSource = """
         tint = float4(0.0);
         for (int i = 0; i < MAX_GLASS; i++) {
             if (i >= count) break;
-            float di = sdRoundedRect(point - centers[i], halfSizes[i], cornerRadii[i]);
+            float di = sdShape(point - centers[i], halfSizes[i], cornerRadii[i], waves[i], fills[i]);
             float merge = mergeRadii[i];
             float k = max(merge, nearestMerge);
             float h = k <= 0.0
@@ -154,6 +175,12 @@ internal val GlassShaderSource = """
         return clamp(half3(level) + (seen - half3(y)) * half(saturation), half3(0.0), half3(alpha));
     }
 
+    float glowAt(float2 point) {
+        if (glow.z <= 0.0) return 0.0;
+        float near = clamp(1.0 - length(point - glow.xy) / glowRadius, 0.0, 1.0);
+        return glow.z * near * near;
+    }
+
     half4 main(float2 point) {
         float4 tint;
         float d = sceneSDFTint(point, tint);
@@ -170,7 +197,9 @@ internal val GlassShaderSource = """
         if (d > bevelWidth + eps) {
             half4 seen = background.eval(point);
             half4 plain = mix(half4(settle(seen.rgb, seen.a, tint), seen.a), half4(half3(tint.rgb), 1.0), half(tint.a));
-            return plain;
+            float light = glowAt(point);
+            float shown = max(float(plain.a), light);
+            return half4(min(plain.rgb + half3(light), half3(shown)), half(shown));
         }
 
         float3 n = sceneNormal(point);
@@ -198,7 +227,7 @@ internal val GlassShaderSource = """
         // A dark line around the edge and a soft shade inside the lower one: on a light page the
         // white rim alone does not show.
         float shade = edgeShade * clamp(1.0 - smoothstep(0.0, edgeWidth, d) + 0.6 * max(n.y, 0.0), 0.0, 1.0);
-        float light = rim * (1.0 - smoothstep(0.0, edgeWidth, edgeWidth - d) * 0.6);
+        float light = rim * (1.0 - smoothstep(0.0, edgeWidth, edgeWidth - d) * 0.6) + glowAt(point);
         // 1 over a page. With nothing behind (glass inside a list), the page shows through the tint.
         float alpha = mix(float(middle.a), 1.0, tint.a);
         alpha = clamp(max(mix(alpha, 1.0, shade), light), 0.0, 1.0);
@@ -227,10 +256,24 @@ internal fun RuntimeShader.setGlassAppearanceUniforms(
     setFloatUniform("saturation", GLASS_SATURATION)
     setFloatUniform("edgeShade", 0.16f)
     setFloatUniform("edgeWidth", GlassEdgeWidth.toPx())
+    setFloatUniform("glowRadius", GlowRadius.toPx())
 }
 
 /** How wide the thin dark line around the glass is. */
 internal val GlassEdgeWidth = 1.2.dp
+
+/** How far the light under a finger reaches. */
+internal val GlowRadius = 72.dp
+
+/** The light under a finger: [at] in the shader's space, [strength] 0 = none. */
+data class GlassGlow(val at: Offset, val strength: Float)
+
+internal fun RuntimeShader.setGlassGlowUniform(glow: GlassGlow?, origin: Offset) = setFloatUniform(
+    "glow",
+    (glow?.at?.x ?: 0f) - origin.x,
+    (glow?.at?.y ?: 0f) - origin.y,
+    glow?.strength ?: 0f
+)
 
 // Flattens up to MAX_GLASS_SHAPES shapes into the shader's fixed-size
 // geometry uniforms. `origin` re-bases each shape's scope-space center into
@@ -242,8 +285,17 @@ internal fun RuntimeShader.setGlassGeometryUniforms(shapes: List<GlassBounds>, o
     val radii = FloatArray(MAX_GLASS_SHAPES * 4)
     val tints = FloatArray(MAX_GLASS_SHAPES * 4)
     val merges = FloatArray(MAX_GLASS_SHAPES)
+    val waves = FloatArray(MAX_GLASS_SHAPES * 4)
+    val fills = FloatArray(MAX_GLASS_SHAPES) { 1f }
     active.forEachIndexed { i, b ->
         merges[i] = b.mergeRadius
+        b.wave?.let { wave ->
+            waves[i * 4] = wave.lobes.toFloat()
+            waves[i * 4 + 1] = wave.depth
+            waves[i * 4 + 2] = Math.toRadians(wave.angle.toDouble()).toFloat()
+            waves[i * 4 + 3] = wave.amount.coerceIn(0f, 1f)
+            fills[i] = wave.fill
+        }
         centers[i * 2] = b.center.x - origin.x
         centers[i * 2 + 1] = b.center.y - origin.y
         halfSizes[i * 2] = b.halfSize.width
@@ -263,6 +315,8 @@ internal fun RuntimeShader.setGlassGeometryUniforms(shapes: List<GlassBounds>, o
     setFloatUniform("cornerRadii", radii)
     setFloatUniform("tints", tints)
     setFloatUniform("mergeRadii", merges)
+    setFloatUniform("waves", waves)
+    setFloatUniform("fills", fills)
 }
 
 // How far past its shapes a glass surface can draw (the merge fillet) or

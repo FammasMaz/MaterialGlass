@@ -21,11 +21,13 @@ internal data class GlassElement(
     val scale: Float,
     val appearance: GlassAppearance?,
     val mergeRadius: Dp,
+    val wave: GlassWave?,
+    val glow: GlassGlow?,
 ) : ModifierNodeElement<GlassElementNode>() {
-    override fun create() = GlassElementNode(scope, corners, tint, group, scale, appearance, mergeRadius)
+    override fun create() = GlassElementNode(scope, corners, tint, group, scale, appearance, mergeRadius, wave, glow)
 
     override fun update(node: GlassElementNode) =
-        node.update(scope, corners, tint, group, scale, appearance, mergeRadius)
+        node.update(scope, corners, tint, group, scale, appearance, mergeRadius, wave, glow)
 }
 
 /**
@@ -43,6 +45,8 @@ internal class GlassElementNode(
     scale: Float,
     appearance: GlassAppearance?,
     mergeRadius: Dp,
+    wave: GlassWave?,
+    glow: GlassGlow?,
 ) : Modifier.Node(),
     DrawModifierNode,
     GlobalPositionAwareModifierNode,
@@ -61,6 +65,10 @@ internal class GlassElementNode(
     var appearance: GlassAppearance? = appearance
         private set
     var mergeRadius: Dp = mergeRadius
+        private set
+    var wave: GlassWave? = wave
+        private set
+    var glow: GlassGlow? = glow
         private set
 
     var coordinates: LayoutCoordinates? = null
@@ -87,6 +95,8 @@ internal class GlassElementNode(
         scale: Float,
         appearance: GlassAppearance?,
         mergeRadius: Dp,
+        wave: GlassWave?,
+        glow: GlassGlow?,
     ) {
         if (scope !== this.scope) {
             this.scope.unregister(this)
@@ -99,6 +109,8 @@ internal class GlassElementNode(
         this.scale = scale
         this.appearance = appearance
         this.mergeRadius = mergeRadius
+        this.wave = wave
+        this.glow = glow
         // Appearance-only changes (e.g. an animated scale) don't move the
         // node, so onGloballyPositioned won't redraw the overlay for them.
         scope.invalidate()

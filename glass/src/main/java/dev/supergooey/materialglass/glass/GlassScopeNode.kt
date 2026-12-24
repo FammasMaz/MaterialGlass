@@ -40,6 +40,8 @@ internal data class GlassBounds(
     val cornerRadii: GlassCornerRadii,
     val tint: Color = Color.Transparent,
     val mergeRadius: Float = 0f,
+    val wave: GlassWave? = null,
+    val glow: GlassGlow? = null,
 )
 
 internal data class GlassScopeElement(
@@ -190,9 +192,14 @@ private fun GlassElementNode.memberIn(root: LayoutCoordinates, density: Density)
             cornerRadii = radii * glassScale,
             tint = tint,
             mergeRadius = with(density) { mergeRadius.toPx() },
+            wave = wave,
+            glow = glow?.let { it.copy(at = shrink.apply(topLeft + it.at)) },
         ),
     )
 }
+
+/** The brightest of the glows: a shader draws one. */
+internal fun List<GlassBounds>.glow(): GlassGlow? = mapNotNull { it.glow }.maxByOrNull { it.strength }?.takeIf { it.strength > 0f }
 
 /**
  * One shader for every page: Android copies its values into each effect it makes, and compiling
@@ -233,6 +240,7 @@ private class GlassBatchRenderer(private val surface: GlassBackdrop.Surface) {
             val shader = PageGlass.shader
             shader.setGlassAppearanceUniforms(this, appearance)
             shader.setGlassGeometryUniforms(shapes, origin)
+            shader.setGlassGlowUniform(shapes.glow(), origin)
             glassRenderEffect(shader, blurRadiusPx).also { effect = it; madeFor = key }
         }
         with(surface) { draw(bounds, page, glass) }
