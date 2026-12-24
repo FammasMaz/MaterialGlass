@@ -16,7 +16,9 @@ A component draws from **one Material color family**, primary by default:
 | Accent / on-accent | The active or emphasized piece: a playing play button, a toolbar's FAB, a menu's close button |
 
 - The container color becomes the **glass tint**, at about 75% alpha, so the
-  backdrop still shows through. Content colors draw on top of it.
+  backdrop still shows through. Content colors draw on top of it. Over text or
+  unknown pictures, let `rememberGlassTint` pick the alpha: from 50% up, as thin
+  as the content color stays readable on.
 - **Don't mix families across components that sit together.** Secondary
   pieces with a tertiary accent, or one component in secondary next to
   others in primary, reads as two systems. Pick one family per screen.
@@ -71,11 +73,14 @@ The bevel was tuned on 96dp pieces. On smaller pieces it's a bigger share of
 the shape and reads more warped, so scale it with the piece's height.
 
 **Glass floats above content.** Put it only on the fixed, floating layer
-(toolbars, FABs, controls), never on content that scrolls.
+(toolbars, FABs, controls), never on content that scrolls. A row or a card can
+have a glass edge instead (`glassSheen`).
 
 ## Backdrops for judging glass
 
 - **A dot grid** in theme colors (surface with primary dots, about 24dp
   apart) shows exactly how each component bends what's behind it. Use it to
   compare components.
+- **Text** is the hard case: it has to disappear behind the glass and stay
+  readable on it. Use the Chat scene.
 - **Busy photos** show how the glass reads in a realistic app.
