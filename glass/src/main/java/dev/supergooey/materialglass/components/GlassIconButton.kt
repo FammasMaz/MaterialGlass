@@ -25,6 +25,8 @@ import androidx.compose.ui.unit.lerp
 import dev.supergooey.materialglass.glass.GlassAppearance
 import dev.supergooey.materialglass.glass.GlassCorners
 import dev.supergooey.materialglass.glass.GlassScope
+import dev.supergooey.materialglass.glass.PressShape
+import dev.supergooey.materialglass.glass.PressSpring
 
 /**
  * M3 Expressive's icon button widths (`IconButton{XSmall…XLarge}Tokens`):

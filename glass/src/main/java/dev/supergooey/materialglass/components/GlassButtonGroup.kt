@@ -37,6 +37,8 @@ import dev.supergooey.materialglass.glass.GlassAppearance
 import dev.supergooey.materialglass.glass.GlassCorners
 import dev.supergooey.materialglass.glass.GlassGroup
 import dev.supergooey.materialglass.glass.GlassScope
+import dev.supergooey.materialglass.glass.PressShape
+import dev.supergooey.materialglass.glass.PressSpring
 import kotlin.math.roundToInt
 
 /**

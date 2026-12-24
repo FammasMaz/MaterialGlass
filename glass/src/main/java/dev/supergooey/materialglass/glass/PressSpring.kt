@@ -1,4 +1,4 @@
-package dev.supergooey.materialglass.components
+package dev.supergooey.materialglass.glass
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
  * How far a press has to get before a release is allowed to spring it back.
  * A quick tap still plays almost the whole press.
  */
-internal const val PressReleaseThreshold = 0.75f
+const val PressReleaseThreshold = 0.75f
 
 /**
  * Drives [press] toward 1 while pressed and back to 0 on release, and [shove]
@@ -31,7 +31,7 @@ internal const val PressReleaseThreshold = 0.75f
  * use it to reach out (merge) only while a press is "leading".
  */
 @Composable
-internal fun PressSpring(
+fun PressSpring(
     interactionSource: MutableInteractionSource,
     press: Animatable<Float, *>,
     spatialSpec: AnimationSpec<Float>,

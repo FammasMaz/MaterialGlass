@@ -79,8 +79,8 @@ import dev.supergooey.materialglass.components.GlassIconButtonWidth
 import dev.supergooey.materialglass.components.GlassSplitButton
 import dev.supergooey.materialglass.components.GlassSplitButtonDefaults
 import dev.supergooey.materialglass.components.GlassButtonSize
-import dev.supergooey.materialglass.components.PressShape
-import dev.supergooey.materialglass.components.PressSpring
+import dev.supergooey.materialglass.glass.PressShape
+import dev.supergooey.materialglass.glass.PressSpring
 import dev.supergooey.materialglass.glass.GlassCorners
 import dev.supergooey.materialglass.glass.GlassScope
 import kotlin.math.roundToInt

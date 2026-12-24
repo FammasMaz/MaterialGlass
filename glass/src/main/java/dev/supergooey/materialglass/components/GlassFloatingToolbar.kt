@@ -54,6 +54,8 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
+import dev.supergooey.materialglass.glass.PressShape
+import dev.supergooey.materialglass.glass.PressSpring
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
@@ -70,7 +72,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
-import dev.supergooey.materialglass.R
+import dev.supergooey.materialglass.glass.R
 import dev.supergooey.materialglass.glass.GlassAppearance
 import dev.supergooey.materialglass.glass.sizedFor
 import dev.supergooey.materialglass.glass.GlassCorners

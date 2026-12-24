@@ -68,6 +68,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.util.lerp
 import dev.supergooey.materialglass.glass.GlassAppearance
+import dev.supergooey.materialglass.glass.PressShape
+import dev.supergooey.materialglass.glass.PressSpring
 import dev.supergooey.materialglass.glass.sizedFor
 import dev.supergooey.materialglass.glass.GlassCorners
 import dev.supergooey.materialglass.glass.GlassGroup
