@@ -1,5 +1,6 @@
 package dev.supergooey.materialglass.glass
 
+import android.graphics.RenderEffect
 import android.graphics.RuntimeShader
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -190,12 +191,21 @@ private fun GlassElementNode.memberIn(root: LayoutCoordinates, density: Density)
 }
 
 /**
- * Draws one batch's glass. Owns the batch's shader (uniforms are per batch)
- * and backdrop surface. The surface only covers the batch's shapes, grown by
+ * One shader for every page: Android copies its values into each effect it makes, and compiling
+ * one per button took longer than drawing the button.
+ */
+private object PageGlass {
+    val shader = RuntimeShader(GlassShaderSource)
+}
+
+/**
+ * Draws one batch's glass onto a surface that only covers the batch's shapes, grown by
  * how far the shader can reach, instead of the whole scope.
  */
 private class GlassBatchRenderer(private val surface: GlassBackdrop.Surface) {
-    private val shader = RuntimeShader(GlassShaderSource)
+    /** What [effect] was made for. When only the page behind the glass moved, the same one draws again. */
+    private var madeFor: List<Any?>? = null
+    private var effect: RenderEffect? = null
 
     fun DrawScope.draw(batch: GlassBatch, appearance: GlassAppearance, scopeBounds: IntRect) {
         // The group's radius is every member's floor.
@@ -203,7 +213,8 @@ private class GlassBatchRenderer(private val surface: GlassBackdrop.Surface) {
         val shapes = batch.members.map { it.bounds.copy(mergeRadius = maxOf(it.bounds.mergeRadius, groupMergePx)) }
         val blurRadiusPx = appearance.blurRadius.toPx()
         val bend = appearance.strength.toPx() + appearance.aberration.toPx()
-        val reach = glassSampleReach(bend, shapes.maxOf { it.mergeRadius }, blurRadiusPx)
+        val thinnest = shapes.minOf { 2f * minOf(it.halfSize.width, it.halfSize.height) }
+        val reach = glassSampleReach(bend, shapes.maxOf { it.mergeRadius }, blurRadiusPx, thinnest)
         val bounds = shapes
             .map { Rect(it.center - Offset(it.halfSize.width, it.halfSize.height), it.halfSize * 2f) }
             .reduce(Rect::union)
@@ -212,9 +223,15 @@ private class GlassBatchRenderer(private val surface: GlassBackdrop.Surface) {
             .intersect(scopeBounds)
         if (bounds.isEmpty) return
 
-        shader.setGlassAppearanceUniforms(this, appearance)
-        shader.setGlassGeometryUniforms(shapes, Offset(bounds.left.toFloat(), bounds.top.toFloat()))
-        with(surface) { draw(bounds, glassRenderEffect(shader, blurRadiusPx)) }
+        val origin = Offset(bounds.left.toFloat(), bounds.top.toFloat())
+        val key = listOf(shapes, appearance, origin, density)
+        val glass = effect?.takeIf { key == madeFor } ?: run {
+            val shader = PageGlass.shader
+            shader.setGlassAppearanceUniforms(this, appearance)
+            shader.setGlassGeometryUniforms(shapes, origin)
+            glassRenderEffect(shader, blurRadiusPx).also { effect = it; madeFor = key }
+        }
+        with(surface) { draw(bounds, glass) }
     }
 
     fun release() = surface.release()

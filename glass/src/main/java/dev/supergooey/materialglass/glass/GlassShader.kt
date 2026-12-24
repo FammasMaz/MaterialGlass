@@ -235,11 +235,18 @@ internal fun RuntimeShader.setGlassGeometryUniforms(shapes: List<GlassBounds>, o
 // How far past its shapes a glass surface can draw (the merge fillet) or
 // sample (refraction, aberration, blur), in px. A surface's backdrop must
 // cover its shapes grown by this much to never sample past its own edge.
+// The bevel bends the light inwards, so only glass thinner than the bend (or
+// a thin neck between merging shapes) looks past its own far edge. This is
+// most of the cost of glass: the blur runs over all of it, every frame.
 internal fun glassSampleReach(
     bendPx: Float,
     mergeRadiusPx: Float,
     blurRadiusPx: Float,
-): Float = mergeRadiusPx + bendPx + blurRadiusPx
+    thinnestPx: Float,
+): Float {
+    val past = if (mergeRadiusPx > 0f) bendPx else (bendPx - thinnestPx).coerceAtLeast(0f)
+    return mergeRadiusPx + past + 2f * blurRadiusPx + 2f
+}
 
 // Blurs the backdrop (unless blurRadiusPx is 0), then refracts it through the
 // glass shader. A platform RenderEffect (not Compose's) so a native backdrop
