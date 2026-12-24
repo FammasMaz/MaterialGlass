@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Color.blue
 import android.graphics.Color.green
 import android.graphics.Color.red
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -136,11 +137,22 @@ class GlassTest {
             }
         }
         compose.waitForIdle()
-        val screen = checkNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
-            .copy(Bitmap.Config.ARGB_8888, false)
         val dp = compose.density.density
-        val row = (30..170).map { green(screen.getPixel((menu.x + it * dp).toInt(), (menu.y + 80 * dp).toInt())) }
-        assertTrue("the page shows through, faintly: $row", row.max() - row.min() in 5..90)
+        fun row(): List<Int> {
+            val screen = checkNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
+                .copy(Bitmap.Config.ARGB_8888, false)
+            return (30..170).map { green(screen.getPixel((menu.x + it * dp).toInt(), (menu.y + 80 * dp).toInt())) }
+        }
+        fun List<Int>.pageShowsFaintly() = max() - min() in 5..90
+        // Idle is not on screen yet: an emulator can take more than a second for a frame. Nothing here
+        // draws again, so a menu that stays solid still fails.
+        val end = SystemClock.uptimeMillis() + 10_000
+        var row = row()
+        while (!row.pageShowsFaintly() && SystemClock.uptimeMillis() < end) {
+            Thread.sleep(250)
+            row = row()
+        }
+        assertTrue("the page shows through, faintly: $row", row.pageShowsFaintly())
     }
 
     /** What scrolls keeps its own color and gets a glass edge, brightest at the top left and the bottom right. */
