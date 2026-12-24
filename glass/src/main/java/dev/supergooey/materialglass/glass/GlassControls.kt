@@ -1,14 +1,18 @@
 package dev.supergooey.materialglass.glass
 
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.animation.animateContentSize
+import androidx.compose.ui.platform.LocalView
+import android.view.View
+import android.os.Build
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
@@ -24,28 +28,193 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** How bright the light under a finger is. */
-internal const val GLASS_GLOW = 0.3f
+/** Glass needs a runtime shader. */
+val GlassSupported: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+
+/** @param scope where glass draws; null inside a list. @param page the page a menu opens over. */
+private class GlassPage(val scope: GlassScope?, val view: View, val page: GlassScopeImpl?)
+
+private val LocalGlassPage = compositionLocalOf<GlassPage?> { null }
+
+/** Lets [content] find [scope] with [glassScope] and [glassPageBehind]. */
+@Composable
+internal fun ProvideGlassPage(scope: GlassScopeImpl, content: @Composable () -> Unit) {
+    val view = LocalView.current
+    val page = remember(scope, view) { GlassPage(scope, view, scope) }
+    CompositionLocalProvider(LocalGlassPage provides page, content = content)
+}
+
+/**
+ * Where the floating controls of this page draw their glass; null when "Glass controls" is off. Also
+ * null in a menu or a sheet: those are windows of their own, where the page's glass cannot draw.
+ */
+@Composable
+fun glassScope(): GlassScope? {
+    val page = LocalGlassPage.current
+    val view = LocalView.current
+    return page?.scope?.takeIf { page.view === view }
+}
+
+/**
+ * The page a menu is over, for its glass to bend; null with glass off, and in a sheet or a dialog,
+ * which hide the page. Call it where the menu opens, not in the menu.
+ */
+@Composable
+fun glassPageBehind(): GlassScopeImpl? {
+    val page = LocalGlassPage.current
+    val view = LocalView.current
+    return page?.page?.takeIf { page.view === view }
+}
+
+/**
+ * Content that scrolls. Glass draws above the whole page, so a glass button in here would slide over
+ * the header: it gets a [glassSheen] instead, or its own [InlineGlass].
+ */
+@Composable
+fun NoGlass(content: @Composable () -> Unit) {
+    val outer = LocalGlassPage.current
+    val inside = remember(outer) { outer?.let { GlassPage(null, it.view, it.page) } }
+    CompositionLocalProvider(LocalGlassPage provides inside, content = content)
+}
+
+/**
+ * A small group of glass that scrolls with its list, like the buttons under a reply. It draws where
+ * it is, on the plain page, so its pieces can melt into each other but bend nothing.
+ */
+@Composable
+fun InlineGlass(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val scope = remember { GlassScopeImpl(flat = true) }
+    val on = LocalGlassControls.current && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+    val host = if (on && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        modifier.then(GlassScopeElement(scope, GlassAppearance(), Color.Transparent))
+    } else {
+        modifier
+    }
+    val outer = LocalGlassPage.current
+    val view = LocalView.current
+    val inside = remember(outer, view, on) { if (on) GlassPage(scope, view, outer?.page) else outer }
+    Box(host, propagateMinConstraints = true) {
+        CompositionLocalProvider(LocalGlassPage provides inside, content = content)
+    }
+}
+
+/**
+ * A page whose floating controls can be glass. Its other content is what the glass bends, and the
+ * glass draws above that content. With [LocalGlassControls] off it is a plain Box, and turning it on
+ * or off keeps the page's state. [page] is the colour the glass sees where the content is empty.
+ * [behind] is for a menu: its glass bends the content of that page ([glassPageBehind]).
+ */
+@Composable
+fun GlassHost(
+    modifier: Modifier = Modifier,
+    page: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    behind: GlassScopeImpl? = null,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val scope = remember { GlassScopeImpl() }
+    val on = LocalGlassControls.current && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+    val host = if (on && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        modifier.then(GlassScopeElement(scope, GlassAppearance(), page, behind))
+    } else {
+        modifier
+    }
+    val view = LocalView.current
+    val glassPage = remember(scope, view, on) { if (on) GlassPage(scope, view, scope) else null }
+    Box(host) {
+        CompositionLocalProvider(LocalGlassPage provides glassPage) { content() }
+    }
+}
+
+/** Contrast a glyph needs on its glass, whatever is behind it. */
+const val GLASS_ICON_CONTRAST = 3.0
+
+/** Contrast text needs on its glass. */
+const val GLASS_TEXT_CONTRAST = 4.5
+
+/** The least tint of glass in a menu that has no page to blur, so what is behind it stays faint. */
+const val GLASS_MENU_TINT = 0.92f
+
+/** The least tint of a menu's glass over a page. It is full of small words, so it also blurs more. */
+internal const val GLASS_FROSTED_TINT = 0.65f
+internal val GlassMenuAppearance = GlassAppearance(blurRadius = 10.dp).sizedFor(48.dp)
+
+/** Glass for a whole menu in its own window, bending the page [behind] it. */
+@Composable
+fun Modifier.glassMenu(behind: GlassScopeImpl, cornerRadius: Dp, tint: Color): Modifier {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return this
+    val scope = remember { GlassScopeImpl() }
+    val host = GlassScopeElement(scope, GlassMenuAppearance, MaterialTheme.colorScheme.surfaceContainerLow, behind)
+    return with(scope) {
+        this@glassMenu then host then Modifier.glass(cornerRadius, tint.copy(alpha = tint.alpha.coerceAtLeast(GLASS_FROSTED_TINT)))
+    }
+}
+
+/** How much of the page's brightness is left behind glass. */
+internal const val GLASS_SQUEEZE = 0.4f
+
+/** How much stronger the page's colours get behind glass. */
+internal const val GLASS_SATURATION = 1.4f
+
+private fun luma(color: Color): Float = 0.2126f * color.red + 0.7152f * color.green + 0.0722f * color.blue
+
+/** A colour of the page as glass tinted with [container] shows it, before the tint: settle() in the shader. */
+internal fun glassPage(seen: Color, container: Color): Color {
+    val y = luma(seen)
+    val level = luma(container).let { it + (y - it) * GLASS_SQUEEZE }
+    fun channel(value: Float) = (level + (value - y) * GLASS_SATURATION).coerceIn(0f, 1f)
+    return Color(channel(seen.red), channel(seen.green), channel(seen.blue))
+}
+
+/**
+ * The design's tint is half [container]; text and icons keep [minContrast] over anything in [behind],
+ * so some colours need a denser tint.
+ */
+fun glassTint(container: Color, content: Color, behind: List<Color>, minContrast: Double): Color {
+    var alpha = GLASS_TINT_ALPHA
+    while (alpha < 1f) {
+        val tint = container.copy(alpha = alpha)
+        if (behind.all { contrastRatio(content, tint.compositeOver(glassPage(it, container))) >= minContrast }) return tint
+        alpha += 0.05f
+    }
+    return container
+}
+
+private const val GLASS_TINT_ALPHA = 0.5f
+
+/** A picture in a chat can put any colour behind the glass. */
+val GlassWorstColours = listOf(
+    Color.White, Color.Black, Color.Red, Color.Green, Color.Blue, Color.Yellow, Color.Cyan, Color.Magenta
+)
+
+/** [glassTint] over anything this page can show. */
+@Composable
+fun rememberGlassTint(container: Color, content: Color, minContrast: Double = GLASS_ICON_CONTRAST): Color {
+    val scheme = MaterialTheme.colorScheme
+    return remember(container, content, minContrast, scheme.surface, scheme.onSurface) {
+        glassTint(container, content, GlassWorstColours + scheme.surface + scheme.onSurface, minContrast)
+    }
+}
 
 /**
  * A round glass button. It has no ripple: pressed, it squishes into a rounded square, grows a

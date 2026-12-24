@@ -10,6 +10,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -17,7 +20,7 @@ import androidx.compose.ui.unit.dp
 /**
  * Receiver scope of [GlassScope]. Glass declared with [glass] doesn't draw
  * where it sits in the tree: like a shared element in a SharedTransitionScope,
- * it's lifted into an overlay that the [GlassScope] draws above the rest of
+ * it's lifted into an overlay that the [GlassHost] draws above the rest of
  * its content. Everything else in the scope is what the glass refracts, so a
  * glass element can live anywhere in the scope, including inside the content
  * it sits on (e.g. a glass slider thumb refracting both its own rail and the
@@ -104,17 +107,33 @@ fun GlassScope(
 ) {
     val scope = remember { GlassScopeImpl() }
     Box(modifier = modifier.then(GlassScopeElement(scope, appearance, MaterialTheme.colorScheme.surface))) {
-        scope.content()
+        ProvideGlassPage(scope) { scope.content() }
     }
 }
 
 /**
  * The registry tying glass elements to the [GlassScopeNode] that draws them.
  * Elements register in attach order, which is also the order they draw in.
+ *
+ * @param flat glass inside a list ([InlineGlass]): on a plain page there is nothing to bend, so its
+ * glass draws under its content, in place, and costs no more than a rounded box.
  */
-internal class GlassScopeImpl : GlassScope {
+class GlassScopeImpl internal constructor(internal val flat: Boolean = false) : GlassScope {
     internal val elements = mutableListOf<GlassElementNode>()
-    internal var root: GlassScopeNode? = null
+    internal var root: DrawModifierNode? = null
+
+    /** Where this scope is. */
+    internal var coordinates: LayoutCoordinates? = null
+
+    /** The page's content for a menu's glass; only recorded while the page has glass or a menu asks. */
+    internal var captured: GraphicsLayer? by mutableStateOf(null)
+    private var watchers = 0
+    internal val isWatched: Boolean get() = watchers > 0
+
+    internal fun watch(on: Boolean) {
+        watchers += if (on) 1 else -1
+        invalidate()
+    }
 
     internal fun register(element: GlassElementNode) {
         if (element !in elements) elements += element
@@ -127,7 +146,7 @@ internal class GlassScopeImpl : GlassScope {
 
     /** Redraws the overlay, e.g. after an element moved or changed. */
     internal fun invalidate() {
-        root?.takeIf { it.isAttached }?.invalidateDraw()
+        root?.takeIf { it.node.isAttached }?.invalidateDraw()
     }
 
     override fun Modifier.glass(

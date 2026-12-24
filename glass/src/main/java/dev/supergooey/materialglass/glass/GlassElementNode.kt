@@ -1,6 +1,7 @@
 package dev.supergooey.materialglass.glass
 
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.layer.GraphicsLayer
@@ -12,6 +13,7 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.platform.LocalGraphicsContext
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 
 internal data class GlassElement(
     val scope: GlassScopeImpl,
@@ -75,6 +77,8 @@ internal class GlassElementNode(
         private set
     var contentLayer: GraphicsLayer? = null
         private set
+    private var placed: Offset? = null
+    private var placedSize = IntSize.Zero
 
     override fun onAttach() {
         scope.register(this)
@@ -118,10 +122,21 @@ internal class GlassElementNode(
 
     override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
         this.coordinates = coordinates
+        if (scope.flat) {
+            // Scrolling the list moves the scope along: nothing to draw again.
+            val place = scope.coordinates?.takeIf { it.isAttached }?.localPositionOf(coordinates, Offset.Zero)
+            if (place != null && place == placed && coordinates.size == placedSize) return
+            placed = place
+            placedSize = coordinates.size
+        }
         scope.invalidate()
     }
 
     override fun ContentDrawScope.draw() {
+        if (scope.flat) {
+            drawContent()
+            return
+        }
         val layer = contentLayer
             ?: currentValueOf(LocalGraphicsContext).createGraphicsLayer().also { contentLayer = it }
         // Recorded, not drawn: the scope draws it above the glass. Later

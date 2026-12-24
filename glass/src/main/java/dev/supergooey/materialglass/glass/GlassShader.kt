@@ -3,6 +3,8 @@ package dev.supergooey.materialglass.glass
 import android.graphics.RenderEffect
 import android.graphics.RuntimeShader
 import android.graphics.Shader
+import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -166,7 +168,7 @@ internal val GlassShaderSource = """
 
     // The page as the glass shows it: its brightness is pulled toward the tint's own, so whatever
     // scrolls behind, text on the glass stays readable, and its colours come through stronger. That
-    // is what lets the tint be thin. Same maths as glassPage() in GlassTint.kt.
+    // is what lets the tint be thin. Same maths as glassPage() in GlassControls.kt.
     half3 settle(half3 seen, half alpha, float4 tint) {
         if (tint.a <= 0.0) return seen;
         const half3 luma = half3(0.2126, 0.7152, 0.0722);
@@ -239,6 +241,7 @@ internal val GlassShaderSource = """
 
 // Sets the appearance uniforms shared by every glass shape (bevel, refraction,
 // rim lighting). Everything outside `appearance` is fixed for now.
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
 internal fun RuntimeShader.setGlassAppearanceUniforms(
     density: Density,
     appearance: GlassAppearance,
@@ -268,6 +271,7 @@ internal val GlowRadius = 72.dp
 /** The light under a finger: [at] in the shader's space, [strength] 0 = none. */
 data class GlassGlow(val at: Offset, val strength: Float)
 
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
 internal fun RuntimeShader.setGlassGlowUniform(glow: GlassGlow?, origin: Offset) = setFloatUniform(
     "glow",
     (glow?.at?.x ?: 0f) - origin.x,
@@ -278,6 +282,7 @@ internal fun RuntimeShader.setGlassGlowUniform(glow: GlassGlow?, origin: Offset)
 // Flattens up to MAX_GLASS_SHAPES shapes into the shader's fixed-size
 // geometry uniforms. `origin` re-bases each shape's scope-space center into
 // the local space of the surface the shader is evaluated over.
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
 internal fun RuntimeShader.setGlassGeometryUniforms(shapes: List<GlassBounds>, origin: Offset) {
     val active = shapes.take(MAX_GLASS_SHAPES)
     val centers = FloatArray(MAX_GLASS_SHAPES * 2)
@@ -338,6 +343,7 @@ internal fun glassSampleReach(
 // Blurs the backdrop (unless blurRadiusPx is 0), then refracts it through the
 // glass shader. A platform RenderEffect (not Compose's) so a native backdrop
 // can take it as-is.
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
 internal fun glassRenderEffect(shader: RuntimeShader, blurRadiusPx: Float): RenderEffect {
     val refraction = RenderEffect.createRuntimeShaderEffect(shader, "background")
     if (blurRadiusPx <= 0f) return refraction
