@@ -110,7 +110,7 @@ fun ChatScene() {
                     ) {
                         Text("Add to this chat", style = MaterialTheme.typography.titleLarge)
                         Text(
-                            "The page is blurred behind this sheet, and its color is thin enough to let the page through.",
+                            "The chat stays in view behind this sheet, out of focus.",
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

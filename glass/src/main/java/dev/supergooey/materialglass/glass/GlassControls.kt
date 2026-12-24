@@ -113,7 +113,9 @@ fun InlineGlass(modifier: Modifier = Modifier, content: @Composable () -> Unit) 
     }
     val outer = LocalGlassPage.current
     val view = LocalView.current
-    val inside = remember(outer, view, on) { if (on) GlassPage(scope, view, outer?.page) else outer }
+    // Before Android 13, solid pieces in a page of solid pieces.
+    val shown = on || (!GlassSupported && outer != null)
+    val inside = remember(outer, view, shown) { if (shown) GlassPage(scope, view, outer?.page) else outer }
     Box(host, propagateMinConstraints = true) {
         CompositionLocalProvider(LocalGlassPage provides inside, content = content)
     }

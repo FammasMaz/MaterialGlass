@@ -58,11 +58,15 @@ class GlassTest {
         var onPage: GlassScope? = null
         var inMenu: GlassScope? = null
         var inList: GlassScope? = null
+        var inItsOwn: GlassScope? = null
         var menuShown = false
         compose.setContent {
             GlassScope(Modifier.fillMaxSize()) {
                 onPage = glassScope()
-                NoGlass { inList = glassScope() }
+                NoGlass {
+                    inList = glassScope()
+                    InlineGlass { inItsOwn = glassScope() }
+                }
                 Popup {
                     inMenu = glassScope()
                     menuShown = true
@@ -73,6 +77,7 @@ class GlassTest {
             assertNotNull(onPage)
             assertTrue(menuShown)
             assertNull(inList)
+            assertNotNull("buttons that scroll with the list bring their own", inItsOwn)
             assertNull(inMenu)
         }
     }
