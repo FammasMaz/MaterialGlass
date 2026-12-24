@@ -45,10 +45,12 @@ internal data class GlassBounds(
 internal data class GlassScopeElement(
     val scope: GlassScopeImpl,
     val appearance: GlassAppearance,
+    /** The colour behind the scope's content. */
+    val page: Color,
 ) : ModifierNodeElement<GlassScopeNode>() {
-    override fun create() = GlassScopeNode(scope, appearance)
+    override fun create() = GlassScopeNode(scope, appearance, page)
 
-    override fun update(node: GlassScopeNode) = node.update(scope, appearance)
+    override fun update(node: GlassScopeNode) = node.update(scope, appearance, page)
 }
 
 /**
@@ -61,6 +63,7 @@ internal data class GlassScopeElement(
 internal class GlassScopeNode(
     private var scope: GlassScopeImpl,
     private var appearance: GlassAppearance,
+    private var page: Color,
 ) : Modifier.Node(),
     DrawModifierNode,
     LayoutAwareModifierNode,
@@ -83,13 +86,14 @@ internal class GlassScopeNode(
         backdrop = null
     }
 
-    fun update(scope: GlassScopeImpl, appearance: GlassAppearance) {
+    fun update(scope: GlassScopeImpl, appearance: GlassAppearance, page: Color) {
         if (scope !== this.scope) {
             if (this.scope.root === this) this.scope.root = null
             this.scope = scope
             scope.root = this
         }
         this.appearance = appearance
+        this.page = page
         invalidateDraw()
     }
 
@@ -111,7 +115,7 @@ internal class GlassScopeNode(
             // A group's members share one shader, so its first member's
             // appearance stands for the whole batch.
             val batchAppearance = batch.members.first().node.appearance ?: appearance
-            with(renderer) { draw(batch, batchAppearance, scopeBounds) }
+            with(renderer) { draw(batch, batchAppearance, page, scopeBounds) }
             for (member in batch.members) {
                 val content = member.node.contentLayer ?: continue
                 // The content shrinks and fades with any [glassShrink] above it.
@@ -207,7 +211,7 @@ private class GlassBatchRenderer(private val surface: GlassBackdrop.Surface) {
     private var madeFor: List<Any?>? = null
     private var effect: RenderEffect? = null
 
-    fun DrawScope.draw(batch: GlassBatch, appearance: GlassAppearance, scopeBounds: IntRect) {
+    fun DrawScope.draw(batch: GlassBatch, appearance: GlassAppearance, page: Color, scopeBounds: IntRect) {
         // The group's radius is every member's floor.
         val groupMergePx = batch.mergeRadius.toPx()
         val shapes = batch.members.map { it.bounds.copy(mergeRadius = maxOf(it.bounds.mergeRadius, groupMergePx)) }
@@ -231,7 +235,7 @@ private class GlassBatchRenderer(private val surface: GlassBackdrop.Surface) {
             shader.setGlassGeometryUniforms(shapes, origin)
             glassRenderEffect(shader, blurRadiusPx).also { effect = it; madeFor = key }
         }
-        with(surface) { draw(bounds, glass) }
+        with(surface) { draw(bounds, page, glass) }
     }
 
     fun release() = surface.release()

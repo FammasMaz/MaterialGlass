@@ -1,6 +1,7 @@
 package dev.supergooey.materialglass.glass
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -96,7 +97,7 @@ fun GlassScope(
     content: @Composable GlassScope.() -> Unit,
 ) {
     val scope = remember { GlassScopeImpl() }
-    Box(modifier = modifier.then(GlassScopeElement(scope, appearance))) {
+    Box(modifier = modifier.then(GlassScopeElement(scope, appearance, MaterialTheme.colorScheme.surface))) {
         scope.content()
     }
 }

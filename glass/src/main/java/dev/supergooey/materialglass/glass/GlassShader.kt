@@ -5,6 +5,7 @@ import android.graphics.RuntimeShader
 import android.graphics.Shader
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import org.intellij.lang.annotations.Language
 
 /**
@@ -46,6 +47,12 @@ internal val GlassShaderSource = """
     uniform float rimSharpness;
     uniform float rimStrength;
     uniform float rimFloor;
+    // How much of the page's own brightness is left, and how much stronger its colours get.
+    uniform float squeeze;
+    uniform float saturation;
+    // The thin dark line around the glass, and the shade inside its lower edge.
+    uniform float edgeShade;
+    uniform float edgeWidth;
 
     const int MAX_GLASS = $MAX_GLASS_SHAPES;
     const float eps = 2.0;
@@ -136,6 +143,17 @@ internal val GlassShaderSource = """
         return normalize(float3(hL - hR, hD - hU, 2.0 * eps));
     }
 
+    // The page as the glass shows it: its brightness is pulled toward the tint's own, so whatever
+    // scrolls behind, text on the glass stays readable, and its colours come through stronger. That
+    // is what lets the tint be thin. Same maths as glassPage() in GlassTint.kt.
+    half3 settle(half3 seen, half alpha, float4 tint) {
+        if (tint.a <= 0.0) return seen;
+        const half3 luma = half3(0.2126, 0.7152, 0.0722);
+        half y = dot(seen, luma);
+        half level = mix(dot(half3(tint.rgb), luma) * alpha, y, half(squeeze));
+        return clamp(half3(level) + (seen - half3(y)) * half(saturation), half3(0.0), half3(alpha));
+    }
+
     half4 main(float2 point) {
         float4 tint;
         float d = sceneSDFTint(point, tint);
@@ -150,8 +168,9 @@ internal val GlassShaderSource = """
         // shows through tinted. That's most of a big button, and it skips
         // the four SDF passes sceneNormal takes. Same output as below.
         if (d > bevelWidth + eps) {
-            half3 seen = background.eval(point).rgb;
-            return half4(mix(seen, half3(tint.rgb), tint.a), 1.0);
+            half4 seen = background.eval(point);
+            half4 plain = mix(half4(settle(seen.rgb, seen.a, tint), seen.a), half4(half3(tint.rgb), 1.0), half(tint.a));
+            return plain;
         }
 
         float3 n = sceneNormal(point);
@@ -163,11 +182,11 @@ internal val GlassShaderSource = """
         float2 offset = refracted.xy * strength;
         float2 abOffset = refracted.xy * aberration;
         half r = background.eval(point + offset + abOffset).r;
-        half g = background.eval(point + offset).g;
+        half4 middle = background.eval(point + offset);
         half b = background.eval(point + offset - abOffset).b;
-        half3 refracted_color = half3(r, g, b);
+        half3 refracted_color = half3(r, middle.g, b);
 
-        half3 tinted_color = mix(refracted_color, half3(tint.rgb), tint.a);
+        half3 tinted_color = mix(settle(refracted_color, middle.a, tint), half3(tint.rgb), half(tint.a));
 
         // Angled, mirrored rim lighting.
         float fresnel = pow(1.0 - dot(n, viewDir), fresnelPower);
@@ -176,9 +195,16 @@ internal val GlassShaderSource = """
         float axis = dot(rimDir, lightDir);
         float directional = pow(abs(axis), rimSharpness);
         float rim = fresnel * (rimFloor + (1.0 - rimFloor) * directional) * rimStrength;
-        half3 lit = clamp(tinted_color + half3(rim), 0.0, 1.0);
+        // A dark line around the edge and a soft shade inside the lower one: on a light page the
+        // white rim alone does not show.
+        float shade = edgeShade * clamp(1.0 - smoothstep(0.0, edgeWidth, d) + 0.6 * max(n.y, 0.0), 0.0, 1.0);
+        float light = rim * (1.0 - smoothstep(0.0, edgeWidth, edgeWidth - d) * 0.6);
+        // 1 over a page. With nothing behind (glass inside a list), the page shows through the tint.
+        float alpha = mix(float(middle.a), 1.0, tint.a);
+        alpha = clamp(max(mix(alpha, 1.0, shade), light), 0.0, 1.0);
+        half3 lit = clamp(tinted_color * half(1.0 - shade) + half3(light), half3(0.0), half3(alpha));
 
-        return mix(half4(0.0), half4(lit, 1.0), mask);
+        return half4(lit, half(alpha)) * half(mask);
     }
 """.trimIndent()
 
@@ -197,7 +223,14 @@ internal fun RuntimeShader.setGlassAppearanceUniforms(
     setFloatUniform("rimSharpness", 4f)
     setFloatUniform("rimStrength", 1f)
     setFloatUniform("rimFloor", 0.15f)
+    setFloatUniform("squeeze", GLASS_SQUEEZE)
+    setFloatUniform("saturation", GLASS_SATURATION)
+    setFloatUniform("edgeShade", 0.16f)
+    setFloatUniform("edgeWidth", GlassEdgeWidth.toPx())
 }
+
+/** How wide the thin dark line around the glass is. */
+internal val GlassEdgeWidth = 1.2.dp
 
 // Flattens up to MAX_GLASS_SHAPES shapes into the shader's fixed-size
 // geometry uniforms. `origin` re-bases each shape's scope-space center into
